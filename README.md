@@ -24,7 +24,7 @@ GitHub Actions (`.github/workflows/build.yml`) builds both APKs. Locally, with J
 | Release | BrimKit | org.danielpow.brimkit |
 | Debug | BrimKit (Debug) | org.danielpow.brimkit.debug |
 
-Both APKs are **unsigned**. Sign them (for example with `apksigner`) before installing.
+Both APKs are **unsigned**. The APKs from Releases are signed locally by the developer.
 
 ## License
 
