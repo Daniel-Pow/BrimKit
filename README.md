@@ -50,3 +50,13 @@ This project is licensed under the GNU Affero General Public License, version 3 
 This application was designed and specified by Daniel Pow, and developed with the help of Claude by Anthropic.
 The app icon was generated using ChatGPT (by OpenAI).
 This project is owned and maintained by Daniel Pow, and is 100% Free and Open Source Software (FOSS) licensed under AGPL-3.0-or-later (No Ads, No In-App Purchases).
+
+
+
+
+## Additional Terms & Naming Policy (AGPL-3.0 Section 7)
+
+In accordance with Section 7(c) and 7(e) of the GNU Affero General Public License v3.0 (AGPL-3.0):
+
+1. **No Trademark Grant**: This license does not grant permission to use the trade names, trademarks, service marks, or product names of **[Daniel]** or **[BrimKit]**, except as required for reasonable and customary use in describing the origin of the work.
+2. **Mandatory Disclaimer for Derivatives & Services**: If you distribute a modified version of this software, or operate a network service based on a modified or unmodified version of this software using the name "**[BrimKit]**" , you must prominently display a notice stating that your version or service is **unofficial, independent, and not affiliated with or endorsed by the original [BrimKit] project**.
