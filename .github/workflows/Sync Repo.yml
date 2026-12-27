@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # 請修改為你的目標倉庫（格式：擁有者/倉庫名稱）
-      TARGET_REPO: "Daniel-Pow/BrimKit"
+      TARGET_REPO: "Daniel-Pow/BrimKit/"
       TARGET_TOKEN: ${{ secrets.TARGET_REPO_TOKEN }}
 
     steps:
