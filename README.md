@@ -31,3 +31,10 @@ Both APKs are **unsigned**. The APKs from Releases are signed locally by the dev
 Copyright (C) 2026 Daniel-Pow
 
 This project is licensed under the GNU Affero General Public License, version 3 or (at your option) any later version (`AGPL-3.0-or-later`). It comes without any warranty. See [LICENSE](LICENSE).
+
+
+## Acknowledgements
+
+This application was developed with the help of **Claude by Anthropic**.
+
+The project is owned and maintained by the project author.
