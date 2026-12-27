@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Daniel-Pow
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 package org.danielpow.brimkit
 
@@ -27,6 +29,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
@@ -72,7 +75,7 @@ class MainActivity : ComponentActivity() {
     }
   }
   if (settings) AlertDialog({ settings = false }, confirmButton = { TextButton({ settings = false }) { Text("Done") } },
-    title = { Text("${tabs[tab].second} Settings") }, text = { Column {
+    title = { Text("${tabs[tab].second} Settings") }, text = { Column(Modifier.verticalScroll(rememberScrollState())) {
       when (tab) {
         0 -> OutlinedTextField(name, { name = it; p.edit().putString("name", it).apply() }, label = { Text("User Name") })
         1 -> { Toggle(if (invert) "Swipe Down = Faster" else "Swipe Down = Slower", invert) { invert = it; p.edit().putBoolean("invert", it).apply() }
@@ -83,7 +86,19 @@ class MainActivity : ComponentActivity() {
         else -> { Num("Tempo", tempo, 5, 40..220) { tempo = it; p.edit().putInt("tempo", it).apply() }
           Toggle("Loop Playback", loop) { loop = it; p.edit().putBoolean("loop", it).apply() } }
       }
+      About()
     } })
+}
+
+@Composable fun About() {
+  val ctx = LocalContext.current
+  val uri = LocalUriHandler.current
+  val version = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
+  HorizontalDivider(Modifier.padding(vertical = 12.dp))
+  Text("About This App", style = MaterialTheme.typography.titleMedium)
+  Text("${ctx.applicationInfo.loadLabel(ctx.packageManager)} $version\n${ctx.packageName}\nAll-In-One Music Practice App\nCopyright © 2026 Daniel-Pow\nLicense: AGPL-3.0-or-later\nProvided without any warranty.")
+  TextButton({ runCatching { uri.openUri("https://github.com/Daniel-Pow/BrimKit") } }) { Text("Source Code") }
+  TextButton({ runCatching { uri.openUri("https://www.gnu.org/licenses/agpl-3.0.html") } }) { Text("View License") }
 }
 
 @Composable fun Toggle(t: String, v: Boolean, f: (Boolean) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) { Text(t, Modifier.weight(1f)); Switch(v, f) }

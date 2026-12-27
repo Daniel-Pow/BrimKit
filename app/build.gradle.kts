@@ -5,12 +5,15 @@ android {
   namespace = "org.danielpow.brimkit"
   compileSdk = 35
   defaultConfig { applicationId = "org.danielpow.brimkit"; minSdk = 29; targetSdk = 35; versionCode = 1; versionName = "1.0.0" }
-  val ks = System.getenv("KEYSTORE_FILE")
-  if (ks != null) signingConfigs.create("release") {
-    storeFile = file(ks); storePassword = System.getenv("KEYSTORE_PASSWORD")
-    keyAlias = "brimkit"; keyPassword = System.getenv("KEYSTORE_PASSWORD")
+  buildTypes {
+    debug {
+      applicationIdSuffix = ".debug"
+      manifestPlaceholders["appLabel"] = "BrimKit (Debug)"
+      signingConfig = null
+    }
+    release { signingConfig = null }
   }
-  buildTypes { release { signingConfig = signingConfigs.getByName(if (ks != null) "release" else "debug") } }
+  defaultConfig { manifestPlaceholders["appLabel"] = "BrimKit" }
   buildFeatures { compose = true }
   compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
   kotlinOptions { jvmTarget = "17" }
