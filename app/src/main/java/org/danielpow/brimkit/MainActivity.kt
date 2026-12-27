@@ -290,7 +290,7 @@ class MetroState {
   } } }
 }
 
-@Composable fun Notes(p: SharedPreferences, size: Int) {
+@Composable fun ColumnScope.Notes(p: SharedPreferences, size: Int) {
   var chats by remember { mutableStateOf(p.getString("chats", "General")!!.split("\u001f")) }
   var chat by remember { mutableStateOf(chats.first()) }
   var msgs by remember(chat) { mutableStateOf(p.getString("n_$chat", "")!!.split("\u001f").filter { it.isNotEmpty() }) }
