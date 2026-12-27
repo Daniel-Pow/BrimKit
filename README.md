@@ -50,5 +50,5 @@ This project is owned and maintained by Daniel Pow, and is 100% Free and Open So
 
 In accordance with Section 7(c) and 7(e) of the GNU Affero General Public License v3.0 (AGPL-3.0):
 
-1. **No Trademark Grant**: This license does not grant permission to use the trade names, trademarks, service marks, or product names of **[Daniel]** or **[BrimKit]**, except as required for reasonable and customary use in describing the origin of the work.
-2. **Mandatory Disclaimer for Derivatives & Services**: If you distribute a modified version of this software, or operate a network service based on a modified or unmodified version of this software using the name "**[BrimKit]**" , you must prominently display a notice stating that your version or service is **unofficial, independent, and not affiliated with or endorsed by the original [BrimKit] project**.
+1. **No Trademark Grant**: This license does not grant permission to use the trade names, trademarks, service marks, or product names of **[Daniel Pow]** or **[Daniel-Pow]** or **[BrimKit]**, except as required for reasonable and customary use in describing the origin of the work.
+3. **Mandatory Disclaimer for Derivatives & Services**: If you distribute a modified version of this software, or operate a network service based on a modified or unmodified version of this software using the name "**[BrimKit]**" , you must prominently display a notice stating that your version or service is **unofficial, independent, and not affiliated with or endorsed by the original [Daniel-Pow/BrimKit] project**.
