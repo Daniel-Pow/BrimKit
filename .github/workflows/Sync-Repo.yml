@@ -1,0 +1,86 @@
+name: Sync Whole Repo & Releases
+
+on:
+  # 當有程式碼推送或新標籤時觸發
+  push:
+    branches:
+      - '**'
+    tags:
+      - '**'
+  # 當 Release 發布或修改時觸發
+  release:
+    types: [published, edited]
+  # 允許在 GitHub 網頁上手動點擊觸發
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      # 請修改為你的目標倉庫（格式：擁有者/倉庫名稱）
+      TARGET_REPO: "your-username/target-repo"
+      TARGET_TOKEN: ${{ secrets.TARGET_REPO_TOKEN }}
+
+    steps:
+      - name: 1. 完整檢出所有分支與標籤
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 2. 同步所有 Branches 與 Tags（不使用 --mirror）
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@https://github.com"
+
+          # 取得所有遠端分支到本地
+          git fetch origin '+refs/heads/*:refs/remotes/origin/*' --prune
+          
+          # 設定目標倉庫並推送所有分支與標籤（保留目標倉庫原有的獨立分支）
+          git remote add target "https://x-access-token:${TARGET_TOKEN}@github.com/${TARGET_REPO}.git"
+          git push target '+refs/remotes/origin/*:refs/heads/*'
+          git push target --tags --force
+
+      - name: 3. 同步 Release 內容與附件（Assets）
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.TARGET_REPO_TOKEN }}
+          SOURCE_REPO: ${{ github.repository }}
+          TAG_NAME: ${{ github.event.release.tag_name }}
+        run: |
+          mkdir -p ./release-assets
+
+          # 取得來源 Release 的標題、說明與 Pre-release 狀態
+          gh release view "$TAG_NAME" --repo "$SOURCE_REPO" --json name -q '.name' > title.txt
+          gh release view "$TAG_NAME" --repo "$SOURCE_REPO" --json body -q '.body' > notes.md
+          IS_PRERELEASE=$(gh release view "$TAG_NAME" --repo "$SOURCE_REPO" --json isPrerelease -q '.isPrerelease')
+
+          # 下載所有附件檔案（若無附件則略過不報錯）
+          gh release download "$TAG_NAME" --repo "$SOURCE_REPO" --dir ./release-assets || true
+
+          # 組合參數
+          PRERELEASE_FLAG=""
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            PRERELEASE_FLAG="--prerelease"
+          fi
+
+          # 檢查目標倉庫是否已存在該 Release
+          if gh release view "$TAG_NAME" --repo "$TARGET_REPO" >/dev/null 2>&1; then
+            echo "更新目標倉庫的 Release: $TAG_NAME"
+            gh release edit "$TAG_NAME" \
+              --repo "$TARGET_REPO" \
+              --title "$(cat title.txt)" \
+              --notes-file notes.md \
+              $PRERELEASE_FLAG
+
+            # 若有附件則覆蓋上傳
+            if [ -n "$(ls -A ./release-assets)" ]; then
+              gh release upload "$TAG_NAME" ./release-assets/* --repo "$TARGET_REPO" --clobber
+            fi
+          else
+            echo "在目標倉庫建立新 Release: $TAG_NAME"
+            gh release create "$TAG_NAME" ./release-assets/* \
+              --repo "$TARGET_REPO" \
+              --title "$(cat title.txt)" \
+              --notes-file notes.md \
+              $PRERELEASE_FLAG
+          fi
