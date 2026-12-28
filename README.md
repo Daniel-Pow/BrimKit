@@ -27,7 +27,7 @@ There is a release and a debug APK, note that the APKs on Actions are not signed
 
 ## Build
 
-GitHub Actions (`.github/workflows/Build Unsigned Release & Debug APKs.yml`) builds both APKs. Locally, with JDK 17, Gradle 8.9 and the Android SDK:
+GitHub Actions (`.github/workflows/Build Unsigned Release & Debug APKs.yml`) builds both APKs with JDK 17, Gradle 8.9 and the Android SDK:
 
     gradle assembleRelease assembleDebug
 
