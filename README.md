@@ -52,6 +52,10 @@ The app icon was generated using ChatGPT (by OpenAI).
 This project is owned and maintained by Daniel Pow, and is 100% Free and Open Source Software (FOSS) licensed under AGPL-3.0-or-later (No Ads, No In-App Purchases).
 
 
+##This Is Currently Public Testing.
+
+ **Note / Early Release Disclaimer:** 
+> This project is currently in public testing. Features are actively being refined, and occasional bugs may occur.
 
 
 ## Additional Terms & Naming Policy (AGPL-3.0 Section 7)
