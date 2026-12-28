@@ -40,13 +40,13 @@ Copyright (C) 2026 Daniel-Pow
 This project is licensed under the GNU Affero General Public License, version 3 or (at your option) any later version (`AGPL-3.0-or-later`). It comes without any warranty. See [LICENSE](LICENSE).
 
 
-#Development & Credits
+## Development & Credits
 
 This application was designed and specified by Daniel Pow, and developed with the help of Claude by Anthropic.
 The app icon was generated using ChatGPT (by OpenAI).
 This project is owned and maintained by Daniel Pow, and is 100% Free and Open Source Software (FOSS) licensed under AGPL-3.0-or-later (No Ads, No In-App Purchases).
 
-#This App Is Currently Public Testing.
+## This App Is Currently Public Testing.
 
 
 -Note / Early Release Disclaimer:** 
