@@ -91,14 +91,15 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable fun About() {
-  val ctx = LocalContext.current
   val uri = LocalUriHandler.current
-  val version = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
   HorizontalDivider(Modifier.padding(vertical = 12.dp))
   Text("About This App", style = MaterialTheme.typography.titleMedium)
-  Text("${ctx.applicationInfo.loadLabel(ctx.packageManager)} $version\n${ctx.packageName}\nAll-In-One Music Practice App\nCopyright © 2026 Daniel-Pow\nLicense: AGPL-3.0-or-later\nProvided without any warranty.")
-  TextButton({ runCatching { uri.openUri("https://github.com/Daniel-Pow/BrimKit") } }) { Text("Source Code") }
-  TextButton({ runCatching { uri.openUri("https://www.gnu.org/licenses/agpl-3.0.html") } }) { Text("View License") }
+  Text("Copyright (c) 2026 Daniel Pow")
+  Text("This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.", Modifier.padding(top = 8.dp))
+  Text("Source code: GitHub Daniel-Pow/BrimKit:", Modifier.padding(top = 8.dp))
+  TextButton({ runCatching { uri.openUri("https://github.com/Daniel-Pow/BrimKit") } }) { Text("https://github.com/Daniel-Pow/BrimKit") }
+  Text("Open Source Libraries:", style = MaterialTheme.typography.titleSmall)
+  Text("This app uses Android Jetpack (AndroidX) libraries by The Android Open Source Project, licensed under the Apache License, Version 2.0.")
 }
 
 @Composable fun Toggle(t: String, v: Boolean, f: (Boolean) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) { Text(t, Modifier.weight(1f)); Switch(v, f) }
