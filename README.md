@@ -1,12 +1,7 @@
 # BrimKit
 
-*Note:
-This is a automated mirror of the [GitHub: Daniel-Pow/BrimKit](https://github.com/Daniel-Pow/BrimKit), licensed under the GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later).
 
-
-
-## What Is BrimKit?
-An all-in-one music practice app for Android, built with Kotlin, Jetpack Compose, Material 3 and Dynamic Colours.
+BrimKit is an all-in-one music practice app for Android, built with Kotlin, Jetpack Compose, Material 3 and Dynamic Colours.
 
 ## Features
 
