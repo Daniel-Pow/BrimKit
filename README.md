@@ -1,4 +1,4 @@
-# BrimKit
+# [BrimKit](Https://daniel-pow.github.io/BrimKit.github.io)
 
 
 BrimKit is an all-in-one music practice app for Android, built with Kotlin, Jetpack Compose, Material 3 and Dynamic Colours.
