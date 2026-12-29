@@ -41,7 +41,13 @@ xattr -cr /Applications/BrimKit.app
 ```
 * **Windows**: Extract the files and run the `.exe`. If a blue window appears stating "Windows protected your PC," click **"More info"** $\rightarrow$ **"Run anyway"**.
 
-* **Android (APK)**: Simply download and install the file. (If your browser warns about an "unknown source," please enable installation from such sources in your device settings.)
+* **Android (APK)
+Simply download and install the `.apk` file. (If your browser prompts you about an "unknown source," enable installation from that source in your device settings.)
+
+> **Note for 2027 and later:** Due to Google's new Android Developer Verification policy, unregistered apps require an extra step on certified Android devices. You can install the app in either of the following ways:
+> * **Via ADB:** Install the APK directly from a computer using `adb install BrimKit-*.apk` (no waiting period required).
+> * **On-device ("Advanced Flow"):** Open **Settings** and enable **Developer options** (tap **Build number** 7 times), turn on **Allow apps from unverified developers**, complete the mandatory **24-hour security delay**, and then proceed with the installation.
+
 
 ## License
 
