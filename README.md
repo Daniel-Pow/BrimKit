@@ -20,7 +20,7 @@ You can get the APKs on GitHub Releases, the release and debug APK's icon is gen
 There is a release and a debug APK, note that the APKs on Actions are not signed yet. Make sure you download the versions on GitHub Releases unless you want to sign the APK(s) by yourself.
 
 
-## Build
+## Build (Android)
 
 GitHub Actions (`.github/workflows/Building Release & Debug Unsigned APKs.yml`) builds both APKs with JDK 17, Gradle 8.9 and the Android SDK:
 
