@@ -2,7 +2,7 @@ name: Build Packages
 on: [push, workflow_dispatch]
 jobs:
   apk:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -32,8 +32,8 @@ jobs:
           sed -i 's/android:label="brimkit"/android:label="${appLabel}"/' $M
           sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <application#' $M
           sed -i 's#<queries>#<queries><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>#' $M
-      - run: flutter build apk --release --target-platform android-arm,android-arm64,android-x64
-      - run: flutter build apk --debug --target-platform android-arm,android-arm64,android-x64
+      - run: flutter build apk --release
+      - run: flutter build apk --debug
       - name: Sign APKs (Release & Debug)
         if: env.KS != ''
         env:
@@ -59,22 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: macos-15-intel
-            platform: macos
-            arch: universal
-          - os: ubuntu-24.04
-            platform: linux
-            arch: x64
-          - os: ubuntu-24.04-arm
-            platform: linux
-            arch: arm64
-          - os: windows-2022
-            platform: windows
-            arch: x64
-          - os: windows-11-arm
-            platform: windows
-            arch: arm64
+        os: [macos-15-intel, ubuntu-latest, windows-latest]
         mode: [release, debug]
     runs-on: ${{ matrix.os }}
     steps:
@@ -84,12 +69,12 @@ jobs:
       - id: ver
         shell: bash
         run: echo "v=${GITHUB_REF#refs/tags/v}" | sed 's|refs/heads/.*|dev|' >> $GITHUB_OUTPUT
-      - if: matrix.platform == 'linux'
+      - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev rpm gnupg
       - run: flutter create --platforms=macos,linux,windows --org org.danielpow --project-name brimkit .
-      - if: matrix.platform == 'macos'
+      - if: runner.os == 'macOS'
         name: Build DMG (Universal)
         env:
           VER: ${{ steps.ver.outputs.v }}
@@ -107,9 +92,9 @@ jobs:
           lipo -info build/macos/Build/Products/$DIR/brimkit.app/Contents/MacOS/brimkit
           mkdir out
           mv build/macos/Build/Products/$DIR/brimkit.app build/macos/Build/Products/$DIR/BrimKit.app
-          hdiutil create -volname BrimKit -srcfolder build/macos/Build/Products/$DIR/BrimKit.app -ov -format UDZO "out/BrimKit-${VER}-macos-universal-${{ matrix.mode }}.dmg"
-      - if: matrix.platform == 'linux'
-        name: Build RPM (${{ matrix.arch }})
+          hdiutil create -volname BrimKit -srcfolder build/macos/Build/Products/$DIR/BrimKit.app -ov -format UDZO "out/BrimKit-${VER}-${{ matrix.mode }}.dmg"
+      - if: runner.os == 'Linux'
+        name: Build RPM
         env:
           VER: ${{ steps.ver.outputs.v }}
         run: |
@@ -138,9 +123,9 @@ jobs:
           /usr/bin/brimkit
           /usr/share/applications/brimkit.desktop
           SPEC
-          rpmbuild -bb rpm/SPECS/brimkit.spec --define "_topdir $PWD/rpm" --define "ver $VER" --define "mode ${{ matrix.mode }}" --define "bundle $PWD/build/linux/${{ matrix.arch }}/${{ matrix.mode }}/bundle"
+          rpmbuild -bb rpm/SPECS/brimkit.spec --define "_topdir $PWD/rpm" --define "ver $VER" --define "mode ${{ matrix.mode }}" --define "bundle $PWD/build/linux/x64/${{ matrix.mode }}/bundle"
           cp rpm/RPMS/*/*.rpm out/
-      - if: matrix.platform == 'linux' && env.GPG_KEY_B64 != ''
+      - if: runner.os == 'Linux' && env.GPG_KEY_B64 != ''
         name: Sign RPM (Release & Debug)
         env:
           GPG_KEY_B64: ${{ secrets.RPM_GPG_PRIVATE_KEY_B64 }}
@@ -149,21 +134,21 @@ jobs:
           GPG_NAME=$(gpg --list-secret-keys --with-colons | awk -F: '/^uid:/{print $10; exit}')
           printf "%%_signature gpg\n%%_gpg_name %s\n" "$GPG_NAME" > ~/.rpmmacros
           rpm --addsign out/*.rpm
-      - if: matrix.platform == 'windows'
-        name: Build EXE (${{ matrix.arch }})
+      - if: runner.os == 'Windows'
+        name: Build EXE
         shell: bash
         run: |
           flutter build windows --${{ matrix.mode }}
           DIR=$([ "${{ matrix.mode }}" = release ] && echo Release || echo Debug)
           mkdir out
-          cp -r build/windows/${{ matrix.arch }}/runner/$DIR/. out/
+          cp -r build/windows/x64/runner/$DIR/. out/
       - uses: actions/upload-artifact@v4
-        with: { name: "BrimKit-${{ matrix.platform }}-${{ matrix.arch }}-${{ matrix.mode }}", path: out/, if-no-files-found: error }
+        with: { name: "BrimKit-${{ runner.os }}-${{ matrix.mode }}", path: out/, if-no-files-found: error }
 
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [apk, desktop]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
@@ -171,21 +156,16 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: BrimKit-APK-signed, path: dist }
       - uses: actions/download-artifact@v4
-        with: { name: BrimKit-macos-universal-release, path: dist }
+        with: { name: BrimKit-macOS-release, path: dist }
       - uses: actions/download-artifact@v4
-        with: { name: BrimKit-linux-x64-release, path: dist }
+        with: { name: BrimKit-Linux-release, path: dist }
       - uses: actions/download-artifact@v4
-        with: { name: BrimKit-linux-arm64-release, path: dist }
-      - uses: actions/download-artifact@v4
-        with: { name: BrimKit-windows-x64-release, path: win-x64 }
-      - uses: actions/download-artifact@v4
-        with: { name: BrimKit-windows-arm64-release, path: win-arm64 }
+        with: { name: BrimKit-Windows-release, path: win }
       - run: |
           VER="${GITHUB_REF#refs/tags/v}"
           rm -f dist/*debug*.apk
-          (cd win-x64 && zip -r "../dist/BrimKit-${VER}-windows-x64.zip" .)
-          (cd win-arm64 && zip -r "../dist/BrimKit-${VER}-windows-arm64.zip" .)
-          [ -f RPM-GPG-KEY-brimkit ] && cp RPM-GPG-KEY-brimkit dist/ || true
+          cd win && zip -r "../dist/BrimKit-${VER}-windows.zip" .
+          cd .. && [ -f RPM-GPG-KEY-brimkit ] && cp RPM-GPG-KEY-brimkit dist/ || true
       - run: gh release create "$GITHUB_REF_NAME" dist/* --title "BrimKit $GITHUB_REF_NAME" --notes-file CHANGELOG.md
         env:
           GH_TOKEN: ${{ github.token }}
