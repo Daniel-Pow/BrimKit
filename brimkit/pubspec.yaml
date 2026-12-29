@@ -1,0 +1,16 @@
+name: brimkit
+description: All-in-one Music Tools.
+version: 2.0.0+2
+publish_to: none
+environment: {sdk: ^3.5.0}
+dependencies:
+  flutter: {sdk: flutter}
+  dynamic_color: ^1.7.0
+  shared_preferences: ^2.3.0
+  record: ^6.0.0
+  audioplayers: ^6.1.0
+  path_provider: ^2.1.4
+  file_selector: ^1.0.3
+  url_launcher: ^6.3.0
+  android_intent_plus: ^5.2.0
+flutter: {uses-material-design: true}

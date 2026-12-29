@@ -1,0 +1,16 @@
+# Changelog
+
+## [2.0.0] (versionCode 2) - 2026-12-29
+
+### Changed
+- Rewritten in Flutter (previously Kotlin and Jetpack Compose).
+- Emoji tab icons replaced with Material icons.
+- One workflow now builds unsigned release and debug APK, DMG, RPM and EXE.
+
+### Added
+- macOS, Linux (RPM) and Windows builds.
+- Third-party sources list (including Android Jetpack) and licenses page in About.
+- On desktop, practice scheduling opens an `.ics` calendar file.
+
+### Breaking
+- Data from 1.x (notes, score, practice log, settings, recordings) is not migrated. Back up anything you need before replacing 1.x.
