@@ -20,7 +20,7 @@ You can get the APKs on GitHub Releases, the release and debug APK's icon is gen
 There is a release and a debug APK, note that the APKs on Actions are not signed yet. Make sure you download the versions on GitHub Releases unless you want to sign the APK(s) by yourself.
 
 
-## Build (Android)
+## Building (Android) & Installation
 
 GitHub Actions (`.github/workflows/Building Release & Debug Unsigned APKs.yml`) builds both APKs with JDK 17, Gradle 8.9 and the Android SDK:
 
@@ -32,6 +32,16 @@ GitHub Actions (`.github/workflows/Building Release & Debug Unsigned APKs.yml`) 
 | Debug | BrimKit (Debug) | org.danielpow.brimkit.debug |
 
 Both APKs are **unsigned**. The APKs from Releases are signed locally by the developer.
+
+As this is a free, open-source project maintained by an individual, it lacks a commercial developer certificate. You may encounter system security warnings when launching the application for the first time; please follow the steps below:
+
+* **macOS**: Drag `BrimKit.app` into your "Applications" folder. Then, open "Terminal" and execute the following command to remove the quarantine attribute, allowing the app to launch:
+```bash
+xattr -cr /Applications/BrimKit.app
+```
+* **Windows**: Extract the files and run the `.exe`. If a blue window appears stating "Windows protected your PC," click **"More info"** $\rightarrow$ **"Run anyway"**.
+
+* **Android (APK)**: Simply download and install the file. (If your browser warns about an "unknown source," please enable installation from such sources in your device settings.)
 
 ## License
 
