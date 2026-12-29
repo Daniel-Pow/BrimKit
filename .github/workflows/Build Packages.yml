@@ -16,13 +16,12 @@ jobs:
         run: |
           G=android/app/build.gradle.kts
           M=android/app/src/main/AndroidManifest.xml
-          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 29/; s/signingConfig = signingConfigs.getByName("debug")/signingConfig = null/' $G
+          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 29/' $G
           cat >> $G <<'KTS'
           android {
               defaultConfig { manifestPlaceholders["appLabel"] = "BrimKit" }
               buildTypes {
                   getByName("debug") {
-                      signingConfig = null
                       applicationIdSuffix = ".debug"
                       manifestPlaceholders["appLabel"] = "BrimKit (Debug)"
                   }
@@ -43,17 +42,19 @@ jobs:
           KEY_PASS: ${{ secrets.KEY_PASSWORD }}
           VER: ${{ steps.ver.outputs.v }}
         run: |
+          set -e
           echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
           TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n1)
           mkdir -p signed_apk
-          REL_APK=$(find build/app/outputs -name 'app-release*.apk' | head -n1)
-          DBG_APK=$(find build/app/outputs -name 'app-debug*.apk' | head -n1)
+          REL_APK="build/app/outputs/flutter-apk/app-release.apk"
+          DBG_APK="build/app/outputs/flutter-apk/app-debug.apk"
           $TOOLS/apksigner sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias "$ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "signed_apk/BrimKit-${VER}.apk" "$REL_APK"
           $TOOLS/apksigner sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias "$ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "signed_apk/BrimKit-${VER}-debug.apk" "$DBG_APK"
+          ls -lh signed_apk/
       - uses: actions/upload-artifact@v4
-        with: { name: BrimKit-APK-signed, path: signed_apk/*.apk, if-no-files-found: ignore }
+        with: { name: BrimKit-APK-signed, path: signed_apk/*.apk, if-no-files-found: error }
       - uses: actions/upload-artifact@v4
-        with: { name: BrimKit-APK-unsigned, path: build/app/outputs/**/*.apk, if-no-files-found: error }
+        with: { name: BrimKit-APK-unsigned, path: build/app/outputs/flutter-apk/*.apk, if-no-files-found: error }
 
   desktop:
     strategy:
@@ -157,14 +158,20 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: BrimKit-macOS-release, path: dist }
       - uses: actions/download-artifact@v4
+        with: { name: BrimKit-macOS-debug, path: dist }
+      - uses: actions/download-artifact@v4
         with: { name: BrimKit-Linux-release, path: dist }
       - uses: actions/download-artifact@v4
-        with: { name: BrimKit-Windows-release, path: win }
+        with: { name: BrimKit-Linux-debug, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: BrimKit-Windows-release, path: win-rel }
+      - uses: actions/download-artifact@v4
+        with: { name: BrimKit-Windows-debug, path: win-dbg }
       - run: |
           VER="${GITHUB_REF#refs/tags/v}"
-          rm -f dist/*debug*.apk
-          cd win && zip -r "../dist/BrimKit-${VER}-windows.zip" .
-          cd .. && [ -f RPM-GPG-KEY-brimkit ] && cp RPM-GPG-KEY-brimkit dist/ || true
+          (cd win-rel && zip -r "../dist/BrimKit-${VER}-windows.zip" .)
+          (cd win-dbg && zip -r "../dist/BrimKit-${VER}-windows-debug.zip" .)
+          [ -f RPM-GPG-KEY-brimkit ] && cp RPM-GPG-KEY-brimkit dist/ || true
       - run: gh release create "$GITHUB_REF_NAME" dist/* --title "BrimKit $GITHUB_REF_NAME" --notes-file CHANGELOG.md
         env:
           GH_TOKEN: ${{ github.token }}
