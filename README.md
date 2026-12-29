@@ -46,6 +46,11 @@ This application was designed and specified by Daniel Pow, and developed with th
 The app icon was generated using ChatGPT (by OpenAI). Copilot helps me with the debuging part when need to.
 This project is owned and maintained by Daniel Pow, and is 100% Free and Open Source Software (FOSS) licensed under AGPL-3.0-or-later (No Ads, No In-App Purchases).
 
+### Built With & Dependencies
+* **Framework & Language:** [Flutter](https://flutter.dev) & [Dart](https://dart.dev) (BSD-3-Clause)
+* **Icons:** [Material Icons](https://fonts.google.com/icons) [Google Material Icons GitHub](https://github.com/google/material-design-icons)(Apache-2.0)
+* **Linux System Dependencies:** GTK 3, GStreamer, PulseAudio utilities, and FFmpeg (dynamically linked / system-provided).
+* **Packages:** All Dart/Flutter packages are managed via `pubspec.yaml` and their full license notices are available inside the app under **About > Open Source Licenses**.
 ## This App Is Currently Public Testing.
 
 
