@@ -22,7 +22,7 @@ There is a release and a debug APK, note that the APKs on Actions are not signed
 
 ## Building (Android) & Installation
 
-GitHub Actions (`.github/workflows/Building Release & Debug Unsigned APKs.yml`) builds both APKs with JDK 17, Gradle 8.9 and the Android SDK:
+GitHub Actions (`.github/workflows/Build Packages.yml`) builds both APKs with JDK 17, Gradle 8.9 and the Android SDK:
 
     gradle assembleRelease assembleDebug
 
@@ -31,7 +31,6 @@ GitHub Actions (`.github/workflows/Building Release & Debug Unsigned APKs.yml`) 
 | Release | BrimKit | org.danielpow.brimkit |
 | Debug | BrimKit (Debug) | org.danielpow.brimkit.debug |
 
-Both APKs are **unsigned**. The APKs from Releases are signed locally by the developer.
 
 As this is a free, open-source project maintained by an individual, it lacks a commercial developer certificate. You may encounter system security warnings when launching the application for the first time; please follow the steps below:
 
