@@ -1,4 +1,4 @@
-name: Build APK, DMG, RPM, EXE (Unsigned)
+name: Build Packages
 on: [push, workflow_dispatch]
 jobs:
   apk:
@@ -32,8 +32,26 @@ jobs:
           sed -i 's#<queries>#<queries><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>#' $M
       - run: flutter build apk --release
       - run: flutter build apk --debug
+      - name: Sign APKs (Release & Debug)
+        if: env.KS != ''
+        env:
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+          TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n1)
+          mkdir -p signed_apk
+          REL_APK=$(find build/app/outputs -name 'app-release*.apk' | head -n1)
+          DBG_APK=$(find build/app/outputs -name 'app-debug*.apk' | head -n1)
+          $TOOLS/apksigner sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias "$ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out signed_apk/BrimKit-2.0.0.apk "$REL_APK"
+          $TOOLS/apksigner sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias "$ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out signed_apk/BrimKit-2.0.0-debug.apk "$DBG_APK"
+      - uses: actions/upload-artifact@v4
+        with: { name: BrimKit-APK-signed, path: signed_apk/*.apk, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
         with: { name: BrimKit-APK-unsigned, path: build/app/outputs/**/*.apk, if-no-files-found: error }
+
   desktop:
     strategy:
       fail-fast: false
@@ -48,20 +66,23 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev rpm
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev rpm gnupg
       - run: flutter create --platforms=macos,linux,windows --org org.danielpow --project-name brimkit .
       - if: runner.os == 'macOS'
         name: Build DMG
         run: |
-          plutil -insert NSMicrophoneUsageDescription -string "Used for the tuner and recorder." macos/Runner/Info.plist
+          plutil -replace NSMicrophoneUsageDescription -string "Used for the tuner and recorder." macos/Runner/Info.plist
           for f in macos/Runner/*.entitlements; do
+            /usr/libexec/PlistBuddy -c "Delete :com.apple.security.device.audio-input" "$f" 2>/dev/null || true
             /usr/libexec/PlistBuddy -c "Add :com.apple.security.device.audio-input bool true" "$f"
+            /usr/libexec/PlistBuddy -c "Delete :com.apple.security.files.user-selected.read-only" "$f" 2>/dev/null || true
             /usr/libexec/PlistBuddy -c "Add :com.apple.security.files.user-selected.read-only bool true" "$f"
           done
           flutter build macos --${{ matrix.mode }}
           mkdir out
           DIR=$([ "${{ matrix.mode }}" = release ] && echo Release || echo Debug)
-          hdiutil create -volname BrimKit -srcfolder build/macos/Build/Products/$DIR/brimkit.app -ov -format UDZO out/BrimKit-2.0.0-${{ matrix.mode }}.dmg
+          mv build/macos/Build/Products/$DIR/brimkit.app build/macos/Build/Products/$DIR/BrimKit.app
+          hdiutil create -volname BrimKit -srcfolder build/macos/Build/Products/$DIR/BrimKit.app -ov -format UDZO out/BrimKit-2.0.0-${{ matrix.mode }}.dmg
       - if: runner.os == 'Linux'
         name: Build RPM
         run: |
@@ -92,6 +113,15 @@ jobs:
           SPEC
           rpmbuild -bb rpm/SPECS/brimkit.spec --define "_topdir $PWD/rpm" --define "mode ${{ matrix.mode }}" --define "bundle $PWD/build/linux/x64/${{ matrix.mode }}/bundle"
           cp rpm/RPMS/*/*.rpm out/
+      - if: runner.os == 'Linux' && env.GPG_KEY_B64 != ''
+        name: Sign RPM (Release & Debug)
+        env:
+          GPG_KEY_B64: ${{ secrets.RPM_GPG_PRIVATE_KEY_B64 }}
+        run: |
+          echo "$GPG_KEY_B64" | base64 -d | gpg --batch --import
+          GPG_NAME=$(gpg --list-secret-keys --with-colons | awk -F: '/^uid:/{print $10; exit}')
+          printf "%%_signature gpg\n%%_gpg_name %s\n" "$GPG_NAME" > ~/.rpmmacros
+          rpm --addsign out/*.rpm
       - if: runner.os == 'Windows'
         name: Build EXE
         shell: bash
@@ -102,3 +132,27 @@ jobs:
           cp -r build/windows/x64/runner/$DIR/. out/
       - uses: actions/upload-artifact@v4
         with: { name: "BrimKit-${{ runner.os }}-${{ matrix.mode }}", path: out/, if-no-files-found: error }
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [apk, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: BrimKit-APK-signed, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: BrimKit-macOS-release, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: BrimKit-Linux-release, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: BrimKit-Windows-release, path: win }
+      - run: |
+          rm -f dist/*debug*.apk
+          cd win && zip -r ../dist/BrimKit-2.0.0-windows.zip .
+          cd .. && [ -f RPM-GPG-KEY-brimkit ] && cp RPM-GPG-KEY-brimkit dist/ || true
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --title "BrimKit $GITHUB_REF_NAME" --notes-file CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}
