@@ -16,7 +16,7 @@ jobs:
         run: |
           test -f assets/icon.png || { echo "::error::assets/icon.png not found"; exit 1; }
           printf 'flutter_launcher_icons:\n  image_path: assets/icon.png\n  android: true\n  min_sdk_android: 29\n' > icons.yaml
-          flutter pub add dev:flutter_launcher_icons
+          flutter pub add --dev 'flutter_launcher_icons:^0.14.4'
           dart run flutter_launcher_icons -f icons.yaml
       - name: Configure Android
         run: |
@@ -40,7 +40,6 @@ jobs:
       - run: flutter build apk --release --target-platform android-arm,android-arm64,android-x64
       - run: flutter build apk --debug --target-platform android-arm,android-arm64,android-x64
       - name: Sign APKs (Release & Debug)
-        if: env.KS != ''
         env:
           KS: ${{ secrets.KEYSTORE_BASE64 }}
           KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -48,14 +47,23 @@ jobs:
           KEY_PASS: ${{ secrets.KEY_PASSWORD }}
           VER: ${{ steps.ver.outputs.v }}
         run: |
-          echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
-          TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n1)
           mkdir -p signed_apk
-          sign() { $TOOLS/apksigner sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias "$ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "$2" "$1"; }
-          sign build/app/outputs/flutter-apk/app-release.apk "signed_apk/BrimKit-${VER}.apk"
-          sign build/app/outputs/flutter-apk/app-debug.apk "signed_apk/BrimKit-${VER}-debug.apk"
-      - if: hashFiles('signed_apk/*.apk') != ''
-        uses: actions/upload-artifact@v4
+          cp build/app/outputs/flutter-apk/app-release.apk "signed_apk/BrimKit-${VER}.apk"
+          cp build/app/outputs/flutter-apk/app-debug.apk "signed_apk/BrimKit-${VER}-debug.apk"
+          if [[ -n "$KS" && -n "$KS_PASS" && -n "$ALIAS" && -n "$KEY_PASS" ]]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+            TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n1)
+            sign() { $TOOLS/apksigner sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias "$ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "$2" "$1"; }
+            sign build/app/outputs/flutter-apk/app-release.apk "signed_apk/BrimKit-${VER}.apk"
+            sign build/app/outputs/flutter-apk/app-debug.apk "signed_apk/BrimKit-${VER}-debug.apk"
+          else
+            if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+              echo "::error::Signing secrets are incomplete or absent for a tagged release."
+              exit 1
+            fi
+            echo "::notice::Signing secrets are incomplete or absent; unsigned APK fallbacks will be uploaded."
+          fi
+      - uses: actions/upload-artifact@v4
         with: { name: BrimKit-APK-signed, path: signed_apk/*.apk }
       - uses: actions/upload-artifact@v4
         with: { name: BrimKit-APK-debugkey, path: build/app/outputs/flutter-apk/*.apk, if-no-files-found: error }
@@ -85,7 +93,7 @@ jobs:
         run: |
           test -f assets/icon.png || { echo "::error::assets/icon.png not found"; exit 1; }
           printf 'flutter_launcher_icons:\n  image_path: assets/icon.png\n  windows: {generate: true}\n  macos: {generate: true}\n' > icons.yaml
-          flutter pub add dev:flutter_launcher_icons
+          flutter pub add --dev 'flutter_launcher_icons:^0.14.4'
           dart run flutter_launcher_icons -f icons.yaml
       - if: runner.os == 'macOS'
         name: Build DMG
@@ -190,5 +198,9 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/* --title "BrimKit $GITHUB_REF_NAME" --notes-file CHANGELOG.md
+            if [[ -f CHANGELOG.md ]]; then
+              gh release create "$GITHUB_REF_NAME" dist/* --title "BrimKit $GITHUB_REF_NAME" --notes-file CHANGELOG.md
+            else
+              gh release create "$GITHUB_REF_NAME" dist/* --title "BrimKit $GITHUB_REF_NAME" --generate-notes
+            fi
           fi
