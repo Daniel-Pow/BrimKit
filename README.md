@@ -59,7 +59,7 @@ This project is licensed under the GNU Affero General Public License, version 3 
 ## Development & Credits
 
 This application was designed and specified by Daniel Pow, and developed with the help of Claude by Anthropic.
-The app icon was generated using ChatGPT (by OpenAI). Copilot helps me with the debuging part when need to.
+The app icon was generated using ChatGPT (by OpenAI). GitHub Copilot & Google Gemini helps me with the debuging part when need to.
 This project is owned and maintained by Daniel Pow, and is 100% Free and Open Source Software (FOSS) licensed under AGPL-3.0-or-later (No Ads, No In-App Purchases).
 
 ## Built With & Dependencies
