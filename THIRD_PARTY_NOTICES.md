@@ -2,18 +2,106 @@
 
 BrimKit is licensed under `AGPL-3.0-or-later` (see `LICENSE`). The components below keep their own licenses.
 
-## Distributed in the APK
+## Distributed with the app
+
+Versions are the constraints in `pubspec.yaml`, not resolved versions.
 
 | Component | Version | License | Source |
 |---|---|---|---|
-| Jetpack Compose (incl. Material 3) | BOM 2024.12.01 | Apache-2.0 | https://github.com/androidx/androidx |
-| AndroidX Activity Compose | 1.9.3 | Apache-2.0 | https://github.com/androidx/androidx |
-| Kotlin Standard Library | 2.0.21 | Apache-2.0 | https://github.com/JetBrains/kotlin |
-| kotlinx.coroutines | transitive | Apache-2.0 | https://github.com/Kotlin/kotlinx.coroutines |
+| Flutter | stable | BSD-3-Clause | https://github.com/flutter/flutter |
+| Dart SDK | ^3.5.0 | BSD-3-Clause | https://github.com/dart-lang/sdk |
+| shared_preferences | ^2.3.0 | BSD-3-Clause | https://github.com/flutter/packages |
+| path_provider | ^2.1.4 | BSD-3-Clause | https://github.com/flutter/packages |
+| file_selector | ^1.0.3 | BSD-3-Clause | https://github.com/flutter/packages |
+| url_launcher | ^6.3.0 | BSD-3-Clause | https://github.com/flutter/packages |
+| record | ^6.0.0 | BSD-3-Clause | https://github.com/llfbandit/record |
+| android_intent_plus | ^5.2.0 | BSD-3-Clause | https://github.com/fluttercommunity/plus_plugins |
+| audioplayers | ^6.1.0 | MIT | https://github.com/bluefireteam/audioplayers |
+| dynamic_color | ^1.7.0 | Apache-2.0 | https://github.com/material-foundation/flutter-packages |
+| material_color_utilities | transitive | Apache-2.0 | https://github.com/material-foundation/material-color-utilities |
+| Material Icons | bundled with Flutter | Apache-2.0 | https://github.com/google/material-design-icons |
+| AndroidX (Android only) | transitive | Apache-2.0 | https://github.com/androidx/androidx |
+| Kotlin Standard Library (Android only) | transitive | Apache-2.0 | https://github.com/JetBrains/kotlin |
 
-This list covers direct dependencies and the main transitive ones. The full dependency tree has not been audited.
+This list covers direct dependencies and the main transitive ones; the full dependency tree has not been audited. The in-app "Third-Party Licenses" page shows the license texts of the bundled Dart packages.
 
-Build-only tools (Gradle, Android Gradle Plugin, Android SDK, JDK, GitHub Actions) are not listed here.
+## Build tools (not distributed)
+
+| Component | Version | License | Source |
+|---|---|---|---|
+| flutter_launcher_icons | ^0.14.4 | MIT | https://github.com/fluttercommunity/flutter_launcher_icons |
+| subosito/flutter-action | v2 | MIT | https://github.com/subosito/flutter-action |
+| actions/checkout | v4 | MIT | https://github.com/actions/checkout |
+| actions/setup-java | v4 | MIT | https://github.com/actions/setup-java |
+| actions/upload-artifact | v4 | MIT | https://github.com/actions/upload-artifact |
+| actions/download-artifact | v4 | MIT | https://github.com/actions/download-artifact |
+| Gradle | see CI | Apache-2.0 | https://github.com/gradle/gradle |
+
+The Android Gradle Plugin (Apache-2.0), Android SDK and JDK are also used, under their own terms.
+
+## Linux system dependencies
+
+GTK 3, GStreamer plugins, pulseaudio-utils and FFmpeg are installed separately, under their own licenses.
+
+## BSD 3-Clause License
+
+Copyright holders: The Flutter Authors; the Dart project authors; The Chromium Authors (android_intent_plus); the authors of record (see its repository).
+
+```
+Copyright 2014 The Flutter Authors. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above
+      copyright notice, this list of conditions and the following
+      disclaimer in the documentation and/or other materials provided
+      with the distribution.
+    * Neither the name of Google Inc. nor the names of its
+      contributors may be used to endorse or promote products derived
+      from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+## MIT License
+
+Copyright (c) 2017 Blue Fire (audioplayers). The MIT build tools above are not distributed.
+
+```
+MIT License
+
+Copyright (c) 2017 Blue Fire
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## Apache License 2.0
 
