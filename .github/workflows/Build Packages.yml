@@ -198,8 +198,24 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber
           else
+            NOTES_FILE="$RUNNER_TEMP/release-notes.md"
             if [[ -f CHANGELOG.md ]]; then
-              gh release create "$GITHUB_REF_NAME" dist/* --title "BrimKit $GITHUB_REF_NAME" --notes-file CHANGELOG.md
+              awk -v ver="$VER" '
+                /^## / {
+                  if (found) exit
+                  if ($0 ~ "^##\\[" ver "\\]") found=1
+                }
+                found { print }
+              ' CHANGELOG.md > "$NOTES_FILE"
+            fi
+            if [[ -s "$NOTES_FILE" ]]; then
+              {
+                printf '# Changelog
+
+'
+                cat "$NOTES_FILE"
+              } > "$RUNNER_TEMP/release-notes-final.md"
+              gh release create "$GITHUB_REF_NAME" dist/* --title "BrimKit $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/release-notes-final.md"
             else
               gh release create "$GITHUB_REF_NAME" dist/* --title "BrimKit $GITHUB_REF_NAME" --generate-notes
             fi
