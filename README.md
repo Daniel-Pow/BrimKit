@@ -67,7 +67,7 @@ This project is licensed under the GNU Affero General Public License, version 3 
 
 This project & products was designed and specified by Daniel Pow, and developed with the help of Claude by Anthropic.
 The app icon was generated using ChatGPT (by OpenAI). GitHub Copilot & Google Gemini helps me with the debuging part when need to.
-This project is owned and maintained by Daniel Pow, and is 100% Free and Open Source Software (FOSS) licensed under AGPL-3.0-or-later (No Ads, No In-App Purchases).
+This project is owned and maintained by Daniel Pow, and it is Free and Open Source Software (FOSS) licensed under AGPL-3.0-or-later (No Ads, No In-App Purchases).
 
 ## Built With & Dependencies
 * **Framework & Language:** [Flutter](https://flutter.dev) & [Dart](https://dart.dev) (BSD-3-Clause)
