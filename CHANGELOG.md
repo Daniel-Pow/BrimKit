@@ -11,7 +11,6 @@
 
 ### Changed
 - Replaced the practice scheduling dialog with the practice calendar.
-- Removed the homepage user-name setting.
 
 ## [2.0.0] (versionCode 2) - 2026-12-29
 
