@@ -208,9 +208,7 @@ jobs:
 
           if [[ -s "$NOTES_FILE" ]]; then
             {
-              printf '# Changelog
-
-'
+              printf '# Changelog\n\n'
               cat "$NOTES_FILE"
             } > "$RUNNER_TEMP/release-notes-final.md"
             RELEASE_NOTES="$RUNNER_TEMP/release-notes-final.md"
