@@ -88,6 +88,10 @@ You can see the [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) as well.
 -Note / Early Release Disclaimer:** 
 > This project is currently in public testing. Features are actively being refined, and occasional bugs may occur.
 
+
+* Web Demo may not be exactly same as the app.
+
+
 ## Additional Terms & Naming Policy (AGPL-3.0 Section 7)
 
 In accordance with Section 7(c) and 7(e) of the GNU Affero General Public License v3.0 (AGPL-3.0):
