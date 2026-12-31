@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.0.1] - 2026-12-31
+
+### Added
+- Practice calendar for planning practice and recording completed sessions.
+- Full backup export and import, including app data and audio recordings.
+- Audio import, playlists, renaming, deletion, and persistent playback controls.
+- MusicXML import for scores.
+- Tap tempo, metronome meter, accent, and volume controls.
+
+### Changed
+- Replaced the practice scheduling dialog with the practice calendar.
+- Removed the homepage user-name setting.
+
 ## [2.0.0] (versionCode 2) - 2026-12-29
 
 ### Changed
