@@ -52,11 +52,10 @@ dialog::backdrop{background:#0008}dialog h2{font-weight:400;font-size:24px;margi
 const $=s=>document.querySelector(s),main=$('#main'),dlg=$('#dlg');
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem('bk_'+k))??d}catch{return d}};
 const put=(k,v)=>{try{localStorage.setItem('bk_'+k,JSON.stringify(v))}catch{}};
-const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`);
 const demo=(t,c,extra='')=>`<button class="${c}" data-demo ${extra}>${t}</button>`;
 const dur=s=>[s/3600,s/60%60,s%60].map(v=>String(Math.floor(v)).padStart(2,'0')).join(':');
 
-let tracks=[{id:0,bpm:100,on:true,next:0}],sel=0,running=false,beat=0,ac,sched,mins=15,end=0,invert=get('invert',false),step=get('step',1),name=get('name','User');
+let tracks=[{id:0,bpm:100,on:true,next:0}],sel=0,running=false,beat=0,ac,sched,mins=15,end=0,invert=get('invert',false),step=get('step',1);
 const cur=()=>tracks.find(t=>t.id===sel);
 function audio(){ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();return ac}
 function beep(at,f,len){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.5,at);g.gain.exponentialRampToValueAtTime(.001,at+len);o.connect(g).connect(ac.destination);o.start(at);o.stop(at+len)}
@@ -89,14 +88,14 @@ function render(){
 }
 function settings(){
  const num=`<div class="num"><span>BPM Per Swipe Step: ${step}</span><button data-step="-1" aria-label="Less">−</button><button data-step="1" aria-label="More">+</button></div>`;
- const own=[`<label>User Name<input id="name" value="${esc(name)}"></label>`,
+ const own=['',
  `<label class="num"><span>${invert?'Swipe Down = Faster':'Swipe Down = Slower'}</span><input type="checkbox" role="switch" id="inv" ${invert?'checked':''}></label>${num}`,
  demo('A4 (Hz): 440','t'),'<p>Recordings are stored inside the app’s documents folder.</p>',demo('Text Size: 16','t'),demo('Tempo: 90','t')+' '+demo('Loop Playback','t')][tab];
  const link=(t,u)=>`<a class="b" href="${u}" target="_blank" rel="noopener">${t}</a><br>`,repo='https://github.com/Daniel-Pow/BrimKit';
  dlg.innerHTML=`<h2>${tabs[tab][0]} Settings</h2>${own}<hr><p>BrimKit 2.0.0<br>All-In-One Music Practice App<br>Copyright © 2026 Daniel-Pow<br>License: AGPL-3.0-or-later<br>Provided without any warranty.</p>${link('BrimKit Source Code','https://github.com/Daniel-Pow/BrimKit')+link('View License','https://www.gnu.org/licenses/agpl-3.0.html')+link('Third-Party Sources','https://github.com/Daniel-Pow/BrimKit/blob/main/THIRD_PARTY_NOTICES.md')+link('Third-Party Licenses','https://github.com/Daniel-Pow/BrimKit/blob/main/THIRD_PARTY_NOTICES.md')}<div class="row end"><button data-close>Done</button></div>`;
  if(!dlg.open)dlg.showModal();
 }
-dlg.oninput=e=>{if(e.target.id==='name')put('name',name=e.target.value);if(e.target.id==='inv'){put('invert',invert=e.target.checked);settings()}};
+dlg.oninput=e=>{if(e.target.id==='inv'){put('invert',invert=e.target.checked);settings()}};
 dlg.onclose=render;
 main.onchange=e=>{const id=e.target.dataset.on;if(id!==undefined){const t=tracks.find(t=>t.id==id);t.on=e.target.checked;if(running)t.next=ac.currentTime+.05}};
 document.addEventListener('click',e=>{
