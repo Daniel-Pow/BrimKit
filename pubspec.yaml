@@ -1,4 +1,4 @@
-name: BrimKit
+name: brimkit
 description: All-in-one Music Tools.
 version: 2.0.0+2
 publish_to: none
@@ -12,5 +12,6 @@ dependencies:
   path_provider: ^2.1.4
   file_selector: ^1.0.3
   url_launcher: ^6.3.0
-  android_intent_plus: ^5.2.0
+  archive: ^3.6.1
+  file_picker: '>=10.0.0 <11.0.0'
 flutter: {uses-material-design: true}

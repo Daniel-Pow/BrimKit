@@ -4,7 +4,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
-import 'package:android_intent_plus/android_intent.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:file_selector/file_selector.dart';
@@ -15,6 +14,9 @@ import 'package:record/record.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'audio.dart';
+import 'backup.dart';
+import 'calendar.dart';
+import 'library.dart';
 
 late SharedPreferences p;
 final messenger = GlobalKey<ScaffoldMessengerState>();
@@ -28,7 +30,8 @@ const credits = '''
 In the app
 • Flutter and Dart: BSD-3-Clause
 • shared_preferences, path_provider, file_selector, url_launcher: BSD-3-Clause
-• record, android_intent_plus: BSD-3-Clause
+• record: BSD-3-Clause
+• archive, file_picker: MIT
 • audioplayers: MIT
 • dynamic_color: Apache-2.0
 • Material Icons: Apache-2.0
@@ -76,18 +79,18 @@ class Shell extends StatefulWidget {
 }
 
 class _Shell extends State<Shell> {
-  int tab = 0;
+  int tab = 0, rev = 0;
   static const tabs = [('Home', Icons.home), ('Metro', Icons.timer), ('Tuner', Icons.tune), ('Audio', Icons.mic), ('Notes', Icons.chat), ('Score', Icons.music_note)];
 
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(centerTitle: true, title: Text(tab == 0 ? 'BrimKit' : tabs[tab].$1),
             actions: [IconButton(icon: const Icon(Icons.settings), onPressed: settings)]),
-        body: SafeArea(child: Padding(padding: const EdgeInsets.all(16), child: Center(child: switch (tab) {
+        body: SafeArea(key: ValueKey(rev), child: Padding(padding: const EdgeInsets.all(16), child: Center(child: switch (tab) {
           0 => const Home(), 1 => const Metro(), 2 => const Tuner(), 3 => const Audio(), 4 => const Notes(), _ => const Score(),
         }))),
-        bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected: (i) => setState(() => tab = i),
-            destinations: [for (final t in tabs) NavigationDestination(icon: Icon(t.$2), label: t.$1)]),
+        bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [const PlayingBar(), NavigationBar(selectedIndex: tab, onDestinationSelected: (i) => setState(() => tab = i),
+            destinations: [for (final t in tabs) NavigationDestination(icon: Icon(t.$2), label: t.$1)])]),
       );
 
   Future<void> settings() async {
@@ -104,12 +107,20 @@ class _Shell extends State<Shell> {
         content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           ...switch (tab) {
             0 => [TextFormField(initialValue: p.getString('name') ?? 'User', decoration: const InputDecoration(labelText: 'User Name'), onChanged: (v) => p.setString('name', v))],
-            1 => [toggle(getb('invert') ? 'Swipe Down = Faster' : 'Swipe Down = Slower', 'invert'), num('BPM Per Swipe Step', 'step', 1, 1, 1, 10)],
+            1 => [num('Beats Per Bar', 'meter', 4, 1, 1, 12), num('Volume %', 'vol', 100, 10, 0, 100), toggle('Accent First Beat', 'accent'), toggle(getb('invert') ? 'Swipe Down = Faster' : 'Swipe Down = Slower', 'invert'), num('BPM Per Swipe Step', 'step', 1, 1, 1, 10)],
             2 => [num('A4 (Hz)', 'a4', 440, 1, 415, 466)],
             3 => [const Text('Recordings are stored inside the app’s documents folder.')],
             4 => [num('Text Size', 'size', 16, 2, 12, 30)],
             _ => [num('Tempo', 'tempo', 90, 5, 40, 220), toggle('Loop Playback', 'loop')],
           },
+          const Divider(),
+          for (final (kind, label) in [
+            if (tab == 0) ('tracker', 'Practice Tracker'),
+            if (tab == 3) ('audio', 'Recordings & Playlists'),
+            if (tab == 5) ('score', 'Score'),
+            ('all', 'Everything'),
+          ]) TextButton(onPressed: () => exportBackup(kind), child: Text('Export $label')),
+          TextButton(onPressed: () async { if (await importBackup() && mounted) { setState(() => rev++); set(() {}); } }, child: const Text('Import Backup')),
           const Divider(),
           const Text('BrimKit 2.0.0\nAll-In-One Music Practice App\nCopyright © 2026 Daniel-Pow\nLicense: AGPL-3.0-or-later\nProvided without any warranty.'),
           TextButton(onPressed: () => launchUrl(Uri.parse('https://github.com/Daniel-Pow/BrimKit')), child: const Text('Source Code')),
@@ -150,23 +161,8 @@ class _Home extends State<Home> {
   }
 
   Future<void> schedule() async {
-    final d = await showDatePicker(context: context, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 730)));
-    if (d == null || !mounted) return;
-    final t = await showTimePicker(context: context, initialTime: TimeOfDay.now());
-    if (t == null) return;
-    final from = DateTime(d.year, d.month, d.day, t.hour, t.minute), to = from.add(const Duration(minutes: 30));
-    try {
-      if (Platform.isAndroid) {
-        await AndroidIntent(action: 'android.intent.action.INSERT', data: 'content://com.android.calendar/events',
-            arguments: {'title': 'Music Practice', 'beginTime': from.millisecondsSinceEpoch, 'endTime': to.millisecondsSinceEpoch}).launch();
-      } else {
-        String z(DateTime x) => '${x.toUtc().toIso8601String().replaceAll(RegExp(r'[-:]'), '').split('.').first}Z';
-        final f = File('${(await getTemporaryDirectory()).path}/practice.ics');
-        await f.writeAsString(['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//BrimKit//EN', 'BEGIN:VEVENT', 'UID:${now()}@brimkit',
-          'DTSTAMP:${z(DateTime.now())}', 'DTSTART:${z(from)}', 'DTEND:${z(to)}', 'SUMMARY:Music Practice', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n'));
-        if (!await launchUrl(f.uri)) toast('No Calendar App Found');
-      }
-    } catch (_) { toast('No Calendar App Found'); }
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => const Calendar()));
+    if (mounted) setState(() {});
   }
 
   @override
@@ -179,7 +175,7 @@ class _Home extends State<Home> {
         FilledButton(onPressed: start > 0 ? null : () => p.setInt('start', now()), child: const Text('Start Practice')),
         FilledButton.tonal(onPressed: start > 0 ? stop : null, child: const Text('Stop Practice')),
       ]),
-      OutlinedButton(onPressed: schedule, child: const Text('📅 Schedule Practice')),
+      OutlinedButton(onPressed: schedule, child: const Text('📅 Practice Calendar')),
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         if (end > 0) Text('⏳ ${dur((max(0, end - now()) + 999) ~/ 1000)}', style: s.headlineSmall)
         else ...[
@@ -217,9 +213,10 @@ class Engine extends ChangeNotifier {
     if (!running || !t.on || !tracks.contains(t)) return;
     t.timer?.cancel();
     final clock = Stopwatch()..start();
-    var next = 0;
+    var next = 0, n = 0;
+    final accent = DeviceFileSource(await tone(1600, 60));
     void hit() {
-      t.player.stop().then((_) => t.player.play(click));
+      t.player.stop().then((_) => t.player.play(getb('accent') && n++ % geti('meter', 4) == 0 ? accent : click, volume: geti('vol', 100) / 100));
       if (t.id == sel) { beat++; notifyListeners(); }
       next += 60000000 ~/ t.bpm;
       t.timer = Timer(Duration(microseconds: max(0, next - clock.elapsedMicroseconds)), hit);
@@ -234,6 +231,13 @@ class Engine extends ChangeNotifier {
   }
 
   void change(int d) { cur.bpm = (cur.bpm + d).clamp(30, 300); start(cur); notifyListeners(); }
+  final taps = <int>[];
+  void tap() {
+    if (taps.isNotEmpty && now() - taps.last > 2000) taps.clear();
+    taps.add(now());
+    if (taps.length > 5) taps.removeAt(0);
+    if (taps.length > 1) change((60000 * (taps.length - 1) / (taps.last - taps.first)).round() - cur.bpm);
+  }
   void add() { final t = Track(tracks.map((t) => t.id).reduce(max) + 1, cur.bpm); tracks.add(t); sel = t.id; start(t); notifyListeners(); }
   void remove(Track t) { t.timer?.cancel(); t.player.dispose(); tracks.remove(t); if (sel == t.id) sel = tracks.first.id; notifyListeners(); }
   void select(int id) { sel = id; notifyListeners(); }
@@ -271,6 +275,7 @@ class _Metro extends State<Metro> {
         Wrap(spacing: 8, children: [
           FilledButton(onPressed: metro.toggle, child: Text(metro.running ? 'Stop' : 'Start')),
           OutlinedButton(onPressed: metro.add, child: const Text('Add Track')),
+          OutlinedButton(onPressed: metro.tap, child: const Text('Tap Tempo')),
         ]),
         Expanded(child: ListView(children: [
           for (final t in metro.tracks) Row(children: [
@@ -332,66 +337,6 @@ class _Tuner extends State<Tuner> {
       Text(cents.abs() <= 5 ? '✅ In Tune' : cents < 0 ? 'Tune Up ↑' : 'Tune Down ↓'),
     ]);
   }
-}
-
-class Audio extends StatefulWidget {
-  const Audio({super.key});
-  @override
-  State<Audio> createState() => _Audio();
-}
-
-class _Audio extends State<Audio> {
-  final rec = AudioRecorder();
-  final player = AudioPlayer();
-  bool recording = false;
-  List<File> files = [];
-
-  @override
-  void initState() { super.initState(); load(); }
-  @override
-  void dispose() { rec.dispose(); player.dispose(); super.dispose(); }
-
-  Future<Directory> dir() async => Directory('${(await getApplicationDocumentsDirectory()).path}/BrimKit').create(recursive: true);
-  Future<void> load() async {
-    final l = (await dir()).listSync().whereType<File>().where((f) => f.path.endsWith('.m4a')).toList();
-    if (mounted) setState(() => files = l);
-  }
-
-  Future<void> play(String path) async {
-    try { await player.stop(); await player.play(DeviceFileSource(path)); } catch (_) { toast('Cannot Play File'); }
-  }
-
-  Future<void> record() async {
-    try {
-      if (recording) {
-        await rec.stop();
-      } else {
-        if (!await rec.hasPermission()) return;
-        await player.stop();
-        await rec.start(const RecordConfig(), path: '${(await dir()).path}/Rec_${now()}.m4a');
-      }
-      if (mounted) setState(() => recording = !recording);
-      await load();
-    } catch (_) { toast('Recording Failed'); }
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(spacing: 8, children: [
-        FilledButton(onPressed: record, child: Text(recording ? '■ Stop Recording' : '● Record')),
-        Wrap(spacing: 8, children: [
-          OutlinedButton(child: const Text('Open Music'), onPressed: () async {
-            final f = await openFile(acceptedTypeGroups: const [XTypeGroup(label: 'Audio', extensions: ['mp3', 'm4a', 'wav', 'ogg', 'flac'], mimeTypes: ['audio/*'], uniformTypeIdentifiers: ['public.audio'])]);
-            if (f != null) play(f.path);
-          }),
-          TextButton(onPressed: player.stop, child: const Text('Stop Playing')),
-        ]),
-        Expanded(child: ListView(children: [
-          for (final f in files) ListTile(title: Text(f.uri.pathSegments.last), trailing: Wrap(children: [
-            IconButton(icon: const Icon(Icons.play_arrow), onPressed: () => play(f.path)),
-            IconButton(icon: const Icon(Icons.delete), onPressed: () async { await player.stop(); await f.delete(); load(); }),
-          ])),
-        ])),
-      ]);
 }
 
 class Notes extends StatefulWidget {
@@ -493,6 +438,7 @@ class _Score extends State<Score> {
         for (var i = 0; i < 7; i++) btn('CDEFGAB'[i], () => save([...score, '${i + (high ? 7 : 0)}:$beats${acc == null ? '' : ':$acc'}'])),
       ]),
       Wrap(spacing: 6, children: [
+        btn('Import MusicXML', () async { final l = await importScore(); if (l != null && mounted) { stop(); save(l); } }),
         btn('Rest', () => save([...score, '-99:$beats'])),
         btn('Undo', () { if (score.isNotEmpty) save(score.sublist(0, score.length - 1)); }),
         btn('Clear', () { stop(); save([]); }),
