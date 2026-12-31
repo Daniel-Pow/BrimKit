@@ -195,28 +195,36 @@ jobs:
           (cd win-rel && zip -r "../dist/BrimKit-${VER}-windows.zip" .)
           (cd win-dbg && zip -r "../dist/BrimKit-${VER}-windows-debug.zip" .)
           [ -f RPM-GPG-KEY-brimkit ] && cp RPM-GPG-KEY-brimkit dist/ || true
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
-          else
-            NOTES_FILE="$RUNNER_TEMP/release-notes.md"
-            if [[ -f CHANGELOG.md ]]; then
-              awk -v ver="$VER" '
-                /^## / {
-                  if (found) exit
-                  if ($0 ~ "^##\\[" ver "\\]") found=1
-                }
-                found { print }
-              ' CHANGELOG.md > "$NOTES_FILE"
-            fi
-            if [[ -s "$NOTES_FILE" ]]; then
-              {
-                printf '# Changelog
+          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+          if [[ -f CHANGELOG.md ]]; then
+            awk -v ver="$VER" '
+              /^## / {
+                if (found) exit
+                if (index($0, "## [" ver "]") == 1) found=1
+              }
+              found { print }
+            ' CHANGELOG.md > "$NOTES_FILE"
+          fi
+
+          if [[ -s "$NOTES_FILE" ]]; then
+            {
+              printf '# Changelog
 
 '
-                cat "$NOTES_FILE"
-              } > "$RUNNER_TEMP/release-notes-final.md"
-              gh release create "$GITHUB_REF_NAME" dist/* --title "BrimKit $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/release-notes-final.md"
-            else
-              gh release create "$GITHUB_REF_NAME" dist/* --title "BrimKit $GITHUB_REF_NAME" --generate-notes
+              cat "$NOTES_FILE"
+            } > "$RUNNER_TEMP/release-notes-final.md"
+            RELEASE_NOTES="$RUNNER_TEMP/release-notes-final.md"
+          else
+            RELEASE_NOTES=""
+          fi
+
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            if [[ -n "$RELEASE_NOTES" ]]; then
+              gh release edit "$GITHUB_REF_NAME" --notes-file "$RELEASE_NOTES"
             fi
+          elif [[ -n "$RELEASE_NOTES" ]]; then
+            gh release create "$GITHUB_REF_NAME" dist/* --title "BrimKit $GITHUB_REF_NAME" --notes-file "$RELEASE_NOTES"
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --title "BrimKit $GITHUB_REF_NAME" --generate-notes
           fi
