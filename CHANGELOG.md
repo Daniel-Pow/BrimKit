@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.2] - 2026-12-31
+
+### Added
+-To save audio files and scores on your local storage.
+### Changed
+-Improved the score maker, allow more lines of score, available to manage it in your local storage.
+-Allow you to save your audio files in your local storage.
+
 ## [2.0.1] - 2026-12-31
 
 ### Added
