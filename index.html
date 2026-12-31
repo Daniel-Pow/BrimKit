@@ -68,7 +68,7 @@ function change(d){const t=cur();t.bpm=Math.min(300,Math.max(30,t.bpm+d));const 
 const tabs=[['Home','home'],['Metro','timer'],['Tuner','tune'],['Audio','mic'],['Notes','chat'],['Score','music_note']];
 let tab=0;
 const views=[
-()=>`<p class="h">Hello, ${esc(name)}, Have You Practiced Today?</p><div class="d">00:00:00</div>
+()=>`<p class="h">Hello, User, Welcome To The Web Demo ! Have You Practiced Today?</p><div class="d">00:00:00</div>
 <div class="row">${demo('Start Practice','f')}${demo('Stop Practice','t')}</div>${demo('📅 Schedule Practice','o')}
 <div class="row">${end?`<span class="h" id="left">⏳ ${dur(Math.ceil(Math.max(0,end-Date.now())/1000))}</span>`:`<button data-min="-1" aria-label="Less">−</button><span>${mins} min</span><button data-min="1" aria-label="More">+</button>`}<button class="o" id="count">${end?'Cancel':'Countdown'}</button></div>`,
 ()=>`<div id="dial" tabindex="0" role="spinbutton" aria-label="Tempo, swipe up or down"><svg viewBox="0 0 200 200" style="transform:rotate(${beat*90}deg)"><circle cx="100" cy="100" r="94" fill="none" stroke="var(--pri)" stroke-width="12" stroke-dasharray="492 99" transform="rotate(-90 100 100)"/></svg><div><span id="bpm">${cur().bpm}</span><br>bpm</div></div>
