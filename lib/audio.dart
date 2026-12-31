@@ -8,10 +8,25 @@ import 'package:path_provider/path_provider.dart';
 const sr = 44100;
 
 /// Writes a synthesised tone to a temporary WAV file.
-Future<String> tone(double f, int ms, {bool piano = false}) async {
-  final file = File('${(await getTemporaryDirectory()).path}/t_${f.round()}_${ms}_$piano.wav');
+Future<String> tone(double f, int ms, {bool piano = false}) => _wav([f], ms, piano);
+
+/// Piano-like sound for MIDI notes (21 = A0, 108 = C8), mixed as a chord.
+Future<String> notes(List<int> midi, int ms) => _wav([for (final m in midi) 440.0 * pow(2, (m - 69) / 12)], ms, true);
+
+Future<String> _wav(List<double> fs, int ms, bool piano) async {
+  final file = File('${(await getTemporaryDirectory()).path}/v3_${fs.map((f) => f.toStringAsFixed(1)).join('-')}_${ms}_$piano.wav');
   if (await file.exists()) return file.path;
   final n = sr * ms ~/ 1000;
+  final mix = Float64List(n);
+  for (final f in fs) {
+    for (var h = 1; h <= (piano ? 8 : 1) && f * h < sr / 2; h++) {
+      final w = 2 * pi * f * h * sqrt(1 + .0004 * h * h) / sr;
+      final amp = 1 / pow(h, 1.4), decay = piano ? (1 + f / 400 + .4 * h) / sr : 60 / sr;
+      for (var i = 0; i < n; i++) { mix[i] += amp * sin(w * i) * exp(-decay * i); }
+    }
+  }
+  var peak = 1.0;
+  for (final v in mix) { peak = max(peak, v.abs()); }
   final d = ByteData(44 + n * 2);
   void tag(int o, String s) { for (var i = 0; i < 4; i++) { d.setUint8(o + i, s.codeUnitAt(i)); } }
   void u32(int o, int v) => d.setUint32(o, v, Endian.little);
@@ -20,10 +35,8 @@ Future<String> tone(double f, int ms, {bool piano = false}) async {
   u16(20, 1); u16(22, 1); u32(24, sr); u32(28, sr * 2); u16(32, 2); u16(34, 16);
   tag(36, 'data'); u32(40, n * 2);
   for (var i = 0; i < n; i++) {
-    final t = i / sr, w = 2 * pi * f * t;
-    final s = piano ? (sin(w) + .5 * sin(2 * w) + .25 * sin(3 * w)) / 1.75 * exp(-3 * t) : sin(w) * exp(-60 * t);
     final fade = min(1.0, min(i / 200, (n - i) / 400));
-    d.setInt16(44 + i * 2, (s * fade * 28000).toInt(), Endian.little);
+    d.setInt16(44 + i * 2, (mix[i] / peak * fade * 28000).toInt(), Endian.little);
   }
   await file.writeAsBytes(d.buffer.asUint8List());
   return file.path;

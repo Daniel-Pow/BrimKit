@@ -14,7 +14,7 @@ String base(String s) => s.split(RegExp(r'[/\\]')).last;
 
 bool _wants(String kind, String k) => switch (kind) {
       'audio' => k == 'playlists' || k.startsWith('pl_'),
-      'score' => k == 'score' || k == 'tempo' || k == 'loop',
+      'score' => k == 'score' || k == 'loop',
       'tracker' => k == 'log' || k == 'plans',
       _ => k != 'start' && k != 'end',
     };
@@ -24,10 +24,13 @@ Future<void> exportBackup(String kind) async {
     final zip = Archive();
     final data = utf8.encode(jsonEncode({for (final k in p.getKeys().where((k) => _wants(kind, k))) k: p.get(k)}));
     zip.addFile(ArchiveFile('data.json', data.length, data));
-    if (kind == 'all' || kind == 'audio') {
-      for (final f in (await dir()).listSync().whereType<File>()) {
+    if (kind != 'tracker') {
+      final root = (await dir()).path;
+      for (final f in Directory(root).listSync(recursive: true).whereType<File>()) {
+        final rel = f.path.substring(root.length + 1).replaceAll('\\', '/');
+        if (kind != 'all' && rel.startsWith('Scores/') != (kind == 'score')) continue;
         final b = await f.readAsBytes();
-        zip.addFile(ArchiveFile('files/${base(f.path)}', b.length, b));
+        zip.addFile(ArchiveFile('files/$rel', b.length, b));
       }
     }
     final bytes = Uint8List.fromList(ZipEncoder().encode(zip)!);
@@ -60,32 +63,13 @@ Future<bool> importBackup() async {
     }
     final d = await dir();
     for (final f in zip.files.where((f) => f.isFile && f.name.startsWith('files/'))) {
-      await File('${d.path}/${base(f.name)}').writeAsBytes(f.content as List<int>);
+      final rel = f.name.substring(6);
+      if (rel.split(RegExp(r'[/\\]')).contains('..')) continue;
+      final out = await File('${d.path}/$rel').create(recursive: true);
+      await out.writeAsBytes(f.content as List<int>);
     }
     toast('Backup Imported');
     return true;
   } catch (e) { toast('Import Failed: $e'); return false; }
 }
 
-/// Reads a single-voice MusicXML file (.musicxml / .xml) into BrimKit notes.
-Future<List<String>?> importScore() async {
-  try {
-    final r = await FilePicker.platform.pickFiles(type: FileType.any);
-    if (r == null) return null;
-    final x = await File(r.files.single.path!).readAsString();
-    String? tag(String s, String t) => RegExp('<$t>([^<]*)</$t>').firstMatch(s)?.group(1);
-    final out = <String>[];
-    for (final m in RegExp(r'<note[ >].*?</note>', dotAll: true).allMatches(x)) {
-      final n = m[0]!;
-      if (n.contains('<chord')) continue;
-      final beats = switch (tag(n, 'type')) { 'whole' => 4, 'half' => 2, _ => 1 };
-      final step = tag(n, 'step');
-      if (step == null) { out.add('-99:$beats'); continue; }
-      final s = 'CDEFGAB'.indexOf(step) + 7 * (int.parse(tag(n, 'octave')!) - 4).clamp(0, 1);
-      final a = int.tryParse(tag(n, 'alter') ?? '');
-      out.add('$s:$beats${a == null ? '' : ':${a.clamp(-1, 1)}'}');
-    }
-    if (out.isEmpty) { toast('No Notes Found'); return null; }
-    return out;
-  } catch (_) { toast('Use An Uncompressed MusicXML File'); return null; }
-}

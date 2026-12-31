@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:record/record.dart';
 import 'backup.dart';
+import 'folders.dart';
 import 'main.dart';
 
 final music = AudioPlayer();
@@ -63,7 +64,9 @@ class _Audio extends State<Audio> {
   final rec = AudioRecorder();
   bool recording = false;
   List<String> files = [];
-  String? list; // null = all files
+  String? list; // null = folder view
+  String folder = '', root = '';
+  String get here => folder.isEmpty ? root : '$root/$folder';
 
   @override
   void initState() { super.initState(); load(); }
@@ -71,7 +74,8 @@ class _Audio extends State<Audio> {
   void dispose() { rec.dispose(); super.dispose(); }
 
   Future<void> load() async {
-    final l = (await dir()).listSync().whereType<File>().map((f) => f.path).where((f) => audioExt.contains(f.split('.').last.toLowerCase())).toList()..sort();
+    root = (await dir()).path;
+    final l = Directory(root).listSync(recursive: true).whereType<File>().map((f) => f.path).where((f) => audioExt.contains(f.split('.').last.toLowerCase())).toList()..sort();
     if (mounted) setState(() => files = l);
   }
 
@@ -82,7 +86,7 @@ class _Audio extends State<Audio> {
       } else {
         if (!await rec.hasPermission()) return;
         await music.pause();
-        await rec.start(const RecordConfig(), path: '${(await dir()).path}/Rec_${now()}.m4a');
+        await rec.start(const RecordConfig(), path: '$here/Rec_${now()}.m4a');
       }
       if (mounted) setState(() => recording = !recording);
       await load();
@@ -92,16 +96,8 @@ class _Audio extends State<Audio> {
   Future<void> import() async {
     final r = await FilePicker.platform.pickFiles(type: FileType.audio, allowMultiple: true);
     if (r == null) return;
-    final d = await dir();
-    for (final f in r.files) { await File(f.path!).copy('${d.path}/${f.name}'); }
+    for (final f in r.files) { await File(f.path!).copy('$here/${f.name}'); }
     await load();
-  }
-
-  Future<String?> ask(String title, [String text = '']) {
-    var v = text;
-    return showDialog<String>(context: context, builder: (c) => AlertDialog(title: Text(title),
-        content: TextFormField(initialValue: text, autofocus: true, onChanged: (x) => v = x),
-        actions: [TextButton(onPressed: () => Navigator.pop(c, v.trim()), child: const Text('OK'))]));
   }
 
   Future<void> menu(String action, String path) async {
@@ -109,12 +105,16 @@ class _Audio extends State<Audio> {
     if (action == 'delete') {
       await File(path).delete();
     } else if (action == 'rename') {
-      final n = await ask('Rename', name);
+      final n = await ask(context, 'Rename', name);
       if (n == null || n.isEmpty || n == name) return;
-      await File(path).rename('${(await dir()).path}/${base(n)}');
+      await File(path).rename('${File(path).parent.path}/${base(n)}');
       for (final pl in p.getStringList('playlists') ?? <String>[]) {
         await p.setStringList('pl_$pl', [for (final x in p.getStringList('pl_$pl') ?? <String>[]) x == name ? base(n) : x]);
       }
+    } else if (action.startsWith('/')) {
+      final to = '$root$action/$name';
+      if (await File(to).exists()) return toast('Name Already Used');
+      await File(path).rename(to);
     } else {
       final key = 'pl_$list';
       if (action == 'remove') {
@@ -129,17 +129,18 @@ class _Audio extends State<Audio> {
   @override
   Widget build(BuildContext context) {
     final lists = p.getStringList('playlists') ?? <String>[];
-    final shown = list == null ? files : [for (final n in p.getStringList('pl_$list') ?? <String>[]) ...files.where((f) => base(f) == n)];
+    final shown = list == null ? files.where((f) => File(f).parent.path == Directory(here).path).toList() : [for (final n in p.getStringList('pl_$list') ?? <String>[]) ...files.where((f) => base(f) == n)];
     return Column(spacing: 8, children: [
       Wrap(spacing: 8, children: [
         FilledButton(onPressed: record, child: Text(recording ? '■ Stop Recording' : '● Record')),
         OutlinedButton(onPressed: import, child: const Text('Import Audio')),
       ]),
+      if (list == null && root.isNotEmpty) FolderBar(root, folder, (f) => setState(() => folder = f)),
       SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(spacing: 8, children: [
-        ChoiceChip(label: const Text('All'), selected: list == null, onSelected: (_) => setState(() => list = null)),
+        ChoiceChip(label: const Text('Files'), selected: list == null, onSelected: (_) => setState(() => list = null)),
         for (final l in lists) ChoiceChip(label: Text(l), selected: list == l, onSelected: (_) => setState(() => list = l)),
         ActionChip(label: const Text('+ Playlist'), onPressed: () async {
-          final n = await ask('New Playlist');
+          final n = await ask(context, 'New Playlist');
           if (n == null || n.isEmpty || lists.contains(n)) return;
           await p.setStringList('playlists', [...lists, n]);
           setState(() => list = n);
@@ -150,6 +151,8 @@ class _Audio extends State<Audio> {
             trailing: PopupMenuButton<String>(onSelected: (a) => menu(a, f), itemBuilder: (_) => [
               for (final l in lists) PopupMenuItem(value: '+$l', child: Text('Add To $l')),
               if (list != null) const PopupMenuItem(value: 'remove', child: Text('Remove From Playlist')),
+              const PopupMenuItem(value: '/', child: Text('Move To Main')),
+              for (final d in folders(root)) PopupMenuItem(value: '/$d', child: Text('Move To $d')),
               const PopupMenuItem(value: 'rename', child: Text('Rename')),
               const PopupMenuItem(value: 'delete', child: Text('Delete File')),
             ])),

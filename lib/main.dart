@@ -17,6 +17,8 @@ import 'audio.dart';
 import 'backup.dart';
 import 'calendar.dart';
 import 'library.dart';
+import 'metronome.dart';
+import 'score.dart';
 
 late SharedPreferences p;
 final messenger = GlobalKey<ScaffoldMessengerState>();
@@ -107,11 +109,11 @@ class _Shell extends State<Shell> {
         content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           ...switch (tab) {
             0 => [TextFormField(initialValue: p.getString('name') ?? 'User', decoration: const InputDecoration(labelText: 'User Name'), onChanged: (v) => p.setString('name', v))],
-            1 => [num('Beats Per Bar', 'meter', 4, 1, 1, 12), num('Volume %', 'vol', 100, 10, 0, 100), toggle('Accent First Beat', 'accent'), toggle(getb('invert') ? 'Swipe Down = Faster' : 'Swipe Down = Slower', 'invert'), num('BPM Per Swipe Step', 'step', 1, 1, 1, 10)],
+            1 => [toggle(getb('invert') ? 'Swipe Down = Faster' : 'Swipe Down = Slower', 'invert'), num('BPM Per Swipe Step', 'step', 1, 1, 1, 10)],
             2 => [num('A4 (Hz)', 'a4', 440, 1, 415, 466)],
             3 => [const Text('Recordings are stored inside the app’s documents folder.')],
             4 => [num('Text Size', 'size', 16, 2, 12, 30)],
-            _ => [num('Tempo', 'tempo', 90, 5, 40, 220), toggle('Loop Playback', 'loop')],
+            _ => [toggle('Loop Playback', 'loop')],
           },
           const Divider(),
           for (final (kind, label) in [
@@ -188,103 +190,6 @@ class _Home extends State<Home> {
       Expanded(child: ListView(children: [for (final l in p.getStringList('log') ?? <String>[]) Text(l)])),
     ]);
   }
-}
-
-class Track {
-  Track(this.id, this.bpm);
-  final int id;
-  int bpm;
-  bool on = true;
-  Timer? timer;
-  final player = AudioPlayer();
-}
-
-// Global so the metronome keeps running on other tabs.
-class Engine extends ChangeNotifier {
-  final tracks = [Track(0, 100)];
-  int sel = 0, beat = 0;
-  bool running = false;
-  Track get cur => tracks.firstWhere((t) => t.id == sel);
-
-  Future<void> start(Track t) async {
-    t.timer?.cancel();
-    if (!running || !t.on) return;
-    final click = DeviceFileSource(await tone(800.0 + 300 * (t.id % 5), 60));
-    if (!running || !t.on || !tracks.contains(t)) return;
-    t.timer?.cancel();
-    final clock = Stopwatch()..start();
-    var next = 0, n = 0;
-    final accent = DeviceFileSource(await tone(1600, 60));
-    void hit() {
-      t.player.stop().then((_) => t.player.play(getb('accent') && n++ % geti('meter', 4) == 0 ? accent : click, volume: geti('vol', 100) / 100));
-      if (t.id == sel) { beat++; notifyListeners(); }
-      next += 60000000 ~/ t.bpm;
-      t.timer = Timer(Duration(microseconds: max(0, next - clock.elapsedMicroseconds)), hit);
-    }
-    hit();
-  }
-
-  void toggle() {
-    running = !running;
-    for (final t in tracks) { t.timer?.cancel(); start(t); }
-    notifyListeners();
-  }
-
-  void change(int d) { cur.bpm = (cur.bpm + d).clamp(30, 300); start(cur); notifyListeners(); }
-  final taps = <int>[];
-  void tap() {
-    if (taps.isNotEmpty && now() - taps.last > 2000) taps.clear();
-    taps.add(now());
-    if (taps.length > 5) taps.removeAt(0);
-    if (taps.length > 1) change((60000 * (taps.length - 1) / (taps.last - taps.first)).round() - cur.bpm);
-  }
-  void add() { final t = Track(tracks.map((t) => t.id).reduce(max) + 1, cur.bpm); tracks.add(t); sel = t.id; start(t); notifyListeners(); }
-  void remove(Track t) { t.timer?.cancel(); t.player.dispose(); tracks.remove(t); if (sel == t.id) sel = tracks.first.id; notifyListeners(); }
-  void select(int id) { sel = id; notifyListeners(); }
-  void enable(Track t, bool v) { t.on = v; t.timer?.cancel(); start(t); notifyListeners(); }
-}
-
-final metro = Engine();
-
-class Metro extends StatefulWidget {
-  const Metro({super.key});
-  @override
-  State<Metro> createState() => _Metro();
-}
-
-class _Metro extends State<Metro> {
-  double acc = 0;
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(listenable: metro, builder: (context, _) => Column(spacing: 12, children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onVerticalDragUpdate: (e) {
-            acc += e.delta.dy;
-            while (acc.abs() > 30) {
-              final s = acc.sign.toInt(), step = geti('step', 1);
-              metro.change(getb('invert') ? s * step : -s * step);
-              acc -= s * 30;
-            }
-          },
-          child: SizedBox.square(dimension: 200, child: Stack(fit: StackFit.expand, children: [
-            AnimatedRotation(turns: metro.beat / 4, duration: const Duration(milliseconds: 150),
-                child: const CircularProgressIndicator(value: 5 / 6, strokeWidth: 12)),
-            Center(child: Text('${metro.cur.bpm}\nbpm', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineLarge)),
-          ])),
-        ),
-        Wrap(spacing: 8, children: [
-          FilledButton(onPressed: metro.toggle, child: Text(metro.running ? 'Stop' : 'Start')),
-          OutlinedButton(onPressed: metro.add, child: const Text('Add Track')),
-          OutlinedButton(onPressed: metro.tap, child: const Text('Tap Tempo')),
-        ]),
-        Expanded(child: ListView(children: [
-          for (final t in metro.tracks) Row(children: [
-            Checkbox(value: t.on, onChanged: (v) => metro.enable(t, v!)),
-            ChoiceChip(label: Text('Track ${t.id + 1}: ${t.bpm} bpm'), selected: metro.sel == t.id, onSelected: (_) => metro.select(t.id)),
-            if (metro.tracks.length > 1) IconButton(icon: const Icon(Icons.close), onPressed: () => metro.remove(t)),
-          ]),
-        ])),
-      ]));
 }
 
 class Tuner extends StatefulWidget {
@@ -381,99 +286,3 @@ class _Notes extends State<Notes> {
       ]);
 }
 
-class Score extends StatefulWidget {
-  const Score({super.key});
-  @override
-  State<Score> createState() => _Score();
-}
-
-class _Score extends State<Score> {
-  // note = step:beats[:accidental]; step 0 = C4, -99 = rest
-  List<String> score = (p.getString('score') ?? '').split(',').where((e) => e.isNotEmpty).toList();
-  final player = AudioPlayer();
-  int beats = 1, playing = -1, run = 0;
-  bool high = false;
-  int? acc;
-
-  @override
-  void dispose() { run++; player.dispose(); super.dispose(); }
-  void save(List<String> l) { setState(() => score = l); p.setString('score', l.join(',')); }
-
-  Future<void> play() async {
-    final me = ++run;
-    do {
-      for (var i = 0; i < score.length && me == run; i++) {
-        final v = score[i].split(':').map(int.parse).toList();
-        final ms = 60000 * v[1] ~/ geti('tempo', 90);
-        setState(() => playing = i);
-        await player.stop();
-        if (v[0] >= 0) {
-          final semi = const [0, 2, 4, 5, 7, 9, 11][v[0] % 7] + 12 * (v[0] ~/ 7) + (v.length > 2 ? v[2] : 0);
-          final path = await tone(261.63 * pow(2, semi / 12), ms, piano: true);
-          if (me != run) return;
-          await player.play(DeviceFileSource(path));
-        }
-        await Future.delayed(Duration(milliseconds: ms));
-        if (!mounted) return;
-      }
-    } while (me == run && getb('loop') && score.isNotEmpty);
-    if (me == run) setState(() => playing = -1);
-  }
-
-  void stop() { run++; player.stop(); setState(() => playing = -1); }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    Widget btn(String t, VoidCallback f) => FilledButton.tonal(onPressed: f, child: Text(t));
-    return SingleChildScrollView(child: Column(spacing: 8, children: [
-      SingleChildScrollView(scrollDirection: Axis.horizontal, child: CustomPaint(
-          size: Size(max(360, 48.0 * score.length + 48), 180), painter: Staff(score, playing, c.onSurface, c.primary))),
-      Wrap(spacing: 6, children: [
-        for (final (b, t) in const [(1, '♩'), (2, 'Half'), (4, 'Whole')]) ChoiceChip(label: Text(t), selected: beats == b, onSelected: (_) => setState(() => beats = b)),
-        FilterChip(label: const Text('8va'), selected: high, onSelected: (v) => setState(() => high = v)),
-        for (final (a, t) in const [(-1, '♭'), (0, '♮'), (1, '♯')]) FilterChip(label: Text(t), selected: acc == a, onSelected: (v) => setState(() => acc = v ? a : null)),
-      ]),
-      Wrap(spacing: 6, runSpacing: 6, children: [
-        for (var i = 0; i < 7; i++) btn('CDEFGAB'[i], () => save([...score, '${i + (high ? 7 : 0)}:$beats${acc == null ? '' : ':$acc'}'])),
-      ]),
-      Wrap(spacing: 6, children: [
-        btn('Import MusicXML', () async { final l = await importScore(); if (l != null && mounted) { stop(); save(l); } }),
-        btn('Rest', () => save([...score, '-99:$beats'])),
-        btn('Undo', () { if (score.isNotEmpty) save(score.sublist(0, score.length - 1)); }),
-        btn('Clear', () { stop(); save([]); }),
-        FilledButton(onPressed: playing >= 0 ? stop : play, child: Text(playing >= 0 ? '■ Stop' : '▶ Play')),
-      ]),
-    ]));
-  }
-}
-
-class Staff extends CustomPainter {
-  Staff(this.score, this.playing, this.ink, this.hi);
-  final List<String> score;
-  final int playing;
-  final Color ink, hi;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const g = 14.0, bottom = g * 8;
-    Paint pen(Color c, [double w = 2]) => Paint()..color = c..strokeWidth = w..style = PaintingStyle.stroke;
-    for (var i = 0; i < 5; i++) { canvas.drawLine(Offset(0, bottom - i * g), Offset(size.width, bottom - i * g), pen(ink)); }
-    for (var i = 0; i < score.length; i++) {
-      final v = score[i].split(':').map(int.parse).toList();
-      final s = v[0], b = v[1], x = 48.0 * i + 36, c = i == playing ? hi : ink;
-      if (s < 0) { canvas.drawRect(Rect.fromLTWH(x, bottom - 2 * g, g, g / 2 * b), Paint()..color = c); continue; }
-      final y = bottom - (s - 2) * g / 2;
-      if (s == 0 || s == 12) canvas.drawLine(Offset(x - g, y), Offset(x + g, y), pen(ink));
-      if (v.length > 2) {
-        final t = TextPainter(text: TextSpan(text: const ['♭', '♮', '♯'][v[2] + 1], style: TextStyle(color: c, fontSize: g * 1.6)), textDirection: TextDirection.ltr)..layout();
-        t.paint(canvas, Offset(x - g * 1.8, y - t.height / 2));
-      }
-      canvas.drawOval(Rect.fromCenter(center: Offset(x, y), width: g * 1.3, height: g), b == 1 ? (Paint()..color = c) : pen(c));
-      if (b < 4) canvas.drawLine(Offset(x + g * .65, y), Offset(x + g * .65, y - 3 * g), pen(c));
-    }
-  }
-
-  @override
-  bool shouldRepaint(Staff old) => true;
-}
