@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>BrimKit Web Demo</title>
-<meta name="claude:search" content="A web demo of BrimKit, a music practice app, matching the app’s Material 3 screens. It has a working multi-track metronome and countdown, and previews of practice tracking, tuner, audio, notes and score.">
+<meta name="claude:search" content="A web demo of BrimKit, a music practice app, matching the app’s Material 3 screens. It has a working multi-track metronome with beat accents, subdivisions and tap tempo, a countdown, and previews of the practice calendar, tuner, audio, notes and score.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
 <style>
-:root{color-scheme:light;--bg:#fbf8ff;--fg:#1b1b21;--pri:#565992;--on:#fff;--ton:#e0e0f9;--bar:#efedf4;--line:#777680;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#131318;--fg:#e4e1e9;--pri:#bfc2ff;--on:#282b60;--ton:#444559;--bar:#1f1f25;--line:#91909a}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#131318;--fg:#e4e1e9;--pri:#bfc2ff;--on:#282b60;--ton:#444559;--bar:#1f1f25;--line:#91909a}
+:root{color-scheme:light;--bg:#fbf8ff;--fg:#1b1b21;--pri:#565992;--on:#fff;--ton:#e0e0f9;--bar:#efedf4;--line:#777680;--ter:#7a5368;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#131318;--fg:#e4e1e9;--pri:#bfc2ff;--on:#282b60;--ton:#444559;--bar:#1f1f25;--line:#91909a;--ter:#e9b9d2}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#131318;--fg:#e4e1e9;--pri:#bfc2ff;--on:#282b60;--ton:#444559;--bar:#1f1f25;--line:#91909a;--ter:#e9b9d2}
 *{box-sizing:border-box}html,body{height:100%}
 body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:14px/1.45 Roboto,system-ui,sans-serif}
 header{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;height:64px;flex:none;text-align:center;font-size:22px;padding:0 4px}
@@ -26,8 +26,10 @@ button,a.b{border:0;background:none;border-radius:20px;min-height:40px;padding:8
 :focus-visible{outline:2px solid var(--pri);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
 .h{font-size:24px;margin:0;line-height:1.35}.d{font-size:45px;line-height:1.2;font-variant-numeric:tabular-nums}
-#dial{width:200px;height:200px;flex:none;position:relative;touch-action:none;user-select:none;cursor:ns-resize;display:grid;place-items:center;font-size:32px;line-height:1.25}
-#dial svg{position:absolute;inset:0;transition:transform .15s}
+#bpm{font-size:57px;line-height:1.2;padding:16px;width:100%;flex:none;touch-action:none;user-select:none;cursor:ns-resize}
+input[type=range]{width:100%;max-width:480px;flex:none;accent-color:var(--pri)}
+select{font:inherit;color:inherit;background:var(--bg);border:0;border-bottom:1px solid var(--line);padding:6px}
+.beat{width:40px;padding:0;border-radius:50%;color:var(--fg);background:var(--bar)}.beat[data-l="1"]{background:var(--ton)}.beat[data-l="2"]{background:var(--pri);color:var(--on)}.beat.lit{background:var(--ter);color:var(--on)}
 input[type=checkbox]{width:18px;height:18px;accent-color:var(--pri)}
 input:not([type]){background:none;border:0;border-bottom:1px solid var(--line);padding:8px 0;width:100%;border-radius:0}
 nav{display:flex;background:var(--bar);flex:none;padding:12px 0 calc(16px + env(safe-area-inset-bottom,0px))}
@@ -55,49 +57,76 @@ const put=(k,v)=>{try{localStorage.setItem('bk_'+k,JSON.stringify(v))}catch{}};
 const demo=(t,c,extra='')=>`<button class="${c}" data-demo ${extra}>${t}</button>`;
 const dur=s=>[s/3600,s/60%60,s%60].map(v=>String(Math.floor(v)).padStart(2,'0')).join(':');
 
-let tracks=[{id:0,bpm:100,on:true,next:0}],sel=0,running=false,beat=0,ac,sched,mins=15,end=0,invert=get('invert',false),step=get('step',1);
+const fix=(t,i)=>({bpm:100,sub:1,sound:0,vol:100,on:true,...t,beats:[...(t.beats||[2,1,1,1])],id:i,next:0,n:0,beat:-1});
+let tracks=get('metro',[{}]).map(fix),sel=0,running=false,ac,sched,taps=[],bars=get('bars',0),inc=get('inc',5),mins=15,end=0,invert=get('invert',false),step=get('step',1),user=get('name','User');
+const save=()=>put('metro',tracks.map(({bpm,sub,sound,vol,beats,on})=>({bpm,sub,sound,vol,beats,on})));
+const esc=v=>String(v).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const cur=()=>tracks.find(t=>t.id===sel);
 function audio(){ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();return ac}
-function beep(at,f,len){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.5,at);g.gain.exponentialRampToValueAtTime(.001,at+len);o.connect(g).connect(ac.destination);o.start(at);o.stop(at+len)}
-function tick(){for(const t of tracks){if(!t.on)continue;if(t.next<ac.currentTime-.2)t.next=ac.currentTime;while(t.next<ac.currentTime+.12){beep(t.next,800+300*(t.id%5),.06);if(t.id===sel)setTimeout(()=>{if(running){beat++;spin()}},(t.next-ac.currentTime)*1000);t.next+=60/t.bpm}}}
-function spin(){const s=$('#dial svg');if(s)s.style.transform=`rotate(${beat*90}deg)`}
-function toggle(){running=!running;clearInterval(sched);if(running){audio();tracks.forEach(t=>t.next=ac.currentTime+.05);sched=setInterval(tick,25)}}
-function change(d){const t=cur();t.bpm=Math.min(300,Math.max(30,t.bpm+d));const b=$('#bpm');if(b)b.textContent=t.bpm;const c=$(`[data-sel="${t.id}"]`);if(c)c.textContent=`Track ${t.id+1}: ${t.bpm} bpm`}
+function beep(at,f,len,v=1){if(!v)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.5*v,at);g.gain.exponentialRampToValueAtTime(.001,at+len);o.connect(g).connect(ac.destination);o.start(at);o.stop(at+len)}
+function tick(){for(const t of tracks){if(!t.on)continue;if(t.next<ac.currentTime-.2)t.next=ac.currentTime;while(t.next<ac.currentTime+.12){
+ const beat=Math.floor(t.n/t.sub)%t.beats.length,first=t.n%t.sub===0,level=t.beats[beat],f=[800,1200,500][t.sound];
+ if(bars&&t.n&&t.n%(bars*t.beats.length*t.sub)===0){t.bpm=Math.min(300,t.bpm+inc);show(t);save()}
+ if(level)beep(t.next,[f*.75,f,f*2][first?level:0],.06,t.vol/100*(first?1:.5));
+ if(first)setTimeout(()=>{if(running){t.beat=beat;paint()}},(t.next-ac.currentTime)*1000);
+ t.n++;t.next+=60/(t.bpm*t.sub)}}}
+function paint(){const t=cur();document.querySelectorAll('.beat').forEach((b,i)=>b.classList.toggle('lit',running&&t.beat===i))}
+const restart=t=>{t.n=0;t.beat=-1;if(running)t.next=ac.currentTime+.05};
+function toggle(){running=!running;clearInterval(sched);if(running){audio();tracks.forEach(restart);sched=setInterval(tick,25)}}
+const label=t=>`Track ${tracks.indexOf(t)+1}: ${t.bpm} bpm`;
+function show(t){const c=$(`[data-sel="${t.id}"]`);if(c)c.textContent=label(t);if(t===cur()&&$('#bpm')){$('#bpm').textContent=t.bpm+' bpm';$('#bs').value=t.bpm}}
+function change(d){const t=cur();t.bpm=Math.min(300,Math.max(30,t.bpm+d));show(t);save()}
+function tap(){const n=Date.now();if(taps.length&&n-taps.at(-1)>2000)taps=[];taps.push(n);if(taps.length>5)taps.shift();if(taps.length>1)change(Math.round(60000*(taps.length-1)/(n-taps[0]))-cur().bpm)}
+const pick=(name,id,v,items)=>`<label>${name} <select id="${id}">${items.map(([k,x])=>`<option value="${k}" ${k===v?'selected':''}>${x}</option>`).join('')}</select></label>`;
+const nums=n=>Array.from({length:n},(_,i)=>[i+1,i+1]);
+const folders=()=>`<div class="row">${demo('📁 Main','chip','aria-pressed="true"')+demo('+ Folder','chip')}</div>`;
 
 const tabs=[['Home','home'],['Metro','timer'],['Tuner','tune'],['Audio','mic'],['Notes','chat'],['Score','music_note']];
 let tab=0;
 const views=[
-()=>`<p class="h">Hello, User, Welcome To The Web Demo ! Have You Practiced Today?</p><div class="d">00:00:00</div>
-<div class="row">${demo('Start Practice','f')}${demo('Stop Practice','t')}</div>${demo('📅 Schedule Practice','o')}
+()=>`<p class="h">Hello, ${esc(user)}, Welcome To The Web Demo! Have You Practiced Today?</p><div class="d">00:00:00</div>
+<div class="row">${demo('Start Practice','f')}${demo('Stop Practice','t')}</div>${demo('📅 Practice Calendar','o')}
 <div class="row">${end?`<span class="h" id="left">⏳ ${dur(Math.ceil(Math.max(0,end-Date.now())/1000))}</span>`:`<button data-min="-1" aria-label="Less">−</button><span>${mins} min</span><button data-min="1" aria-label="More">+</button>`}<button class="o" id="count">${end?'Cancel':'Countdown'}</button></div>`,
-()=>`<div id="dial" tabindex="0" role="spinbutton" aria-label="Tempo, swipe up or down"><svg viewBox="0 0 200 200" style="transform:rotate(${beat*90}deg)"><circle cx="100" cy="100" r="94" fill="none" stroke="var(--pri)" stroke-width="12" stroke-dasharray="492 99" transform="rotate(-90 100 100)"/></svg><div><span id="bpm">${cur().bpm}</span><br>bpm</div></div>
-<div class="row"><button class="f" id="play">${running?'Stop':'Start'}</button><button class="o" id="add">Add Track</button></div>
-<div>${tracks.map(t=>`<div class="row"><input type="checkbox" data-on="${t.id}" ${t.on?'checked':''} aria-label="Enable track ${t.id+1}"><button class="chip" data-sel="${t.id}" aria-pressed="${t.id===sel}">Track ${t.id+1}: ${t.bpm} bpm</button>${tracks.length>1?`<button class="ib" data-rm="${t.id}" aria-label="Remove track"><i class="i">close</i></button>`:''}</div>`).join('')}</div>`,
+()=>{const t=cur();return `<div id="bpm" tabindex="0" role="spinbutton" aria-label="Tempo, swipe up or down">${t.bpm} bpm</div>
+<input type="range" id="bs" min="30" max="300" value="${t.bpm}" aria-label="Tempo">
+<div class="row">${t.beats.map((l,i)=>`<button class="beat" data-beat="${i}" data-l="${l}" aria-label="Beat ${i+1}: ${['mute','normal','accent'][l]}">${i+1}</button>`).join('')}</div>
+<div class="row">${pick('Beats','beats',t.beats.length,nums(16))+pick('Split','sub',t.sub,nums(6))+pick('Sound','sound',t.sound,[[0,'Classic'],[1,'High'],[2,'Low']])+pick('Speed Up Every','bars',bars,[[0,'Off'],[1,'1 Bar'],[2,'2 Bars'],[4,'4 Bars'],[8,'8 Bars']])+pick('By','inc',inc,[1,2,5,10].map(x=>[x,x]))}</div>
+<input type="range" id="vol" max="100" step="5" value="${t.vol}" aria-label="Volume">
+<div class="row"><button class="f" id="play">${running?'Stop':'Start'}</button><button class="o" id="tap">Tap Tempo</button><button class="o" id="add">Add Track</button>${tracks.length>1?'<button class="o" id="rm">Remove Track</button>':''}</div>
+<div>${tracks.map(x=>`<div class="row"><input type="checkbox" data-on="${x.id}" ${x.on?'checked':''} aria-label="Enable ${label(x)}"><button class="chip" data-sel="${x.id}" aria-pressed="${x===t}">${label(x)}</button></div>`).join('')}</div>`},
 ()=>`<div style="margin:auto">${demo('Allow Microphone','f')}</div>`,
-()=>`${demo('● Record','f')}<div class="row">${demo('Open Music','o')}${demo('Stop Playing','')}</div>`,
+()=>`<div class="row">${demo('● Record','f')+demo('Import Audio','o')}</div>${folders()}<div class="row">${demo('Files','chip','aria-pressed="true"')+demo('+ Playlist','chip')}</div>`,
 ()=>`<div class="row" style="align-self:flex-start">${demo('General','chip','aria-pressed="true"')}${demo('+ New (Type Name Below)','chip')}</div><div style="flex:1"></div><div class="row" style="width:100%;flex-wrap:nowrap"><input readonly data-demo aria-label="Message">${demo('Send','')}</div>`,
-()=>`<svg data-demo viewBox="0 0 360 180" style="width:100%;max-width:600px;flex:none" role="img" aria-label="Empty staff"><path d="M0 56H360M0 70H360M0 84H360M0 98H360M0 112H360" stroke="var(--fg)" stroke-width="2"/></svg>
-<div class="row">${demo('✓ ♩','chip','aria-pressed="true"')+['Half','Whole','8va','♭','♮','♯'].map(x=>demo(x,'chip')).join('')}</div><div class="row">${[...'CDEFGAB'].map(x=>demo(x,'t')).join('')}</div><div class="row">${['Rest','Undo','Clear'].map(x=>demo(x,'t')).join('')+demo('▶ Play','f')}</div>`];
+()=>`${folders()}<div class="row">${demo('New Score','f')+demo('Import MusicXML','o')}</div>`];
 function render(){
  $('#title').textContent=tab?tabs[tab][0]:'BrimKit';main.innerHTML=views[tab]();
  $('#nav').innerHTML=tabs.map(([n,i],k)=>`<button data-tab="${k}" ${k===tab?'aria-current="page"':''}><i class="i">${i}</i>${n}</button>`).join('');
- const d=$('#dial');if(!d)return;let y=null,acc=0;
+ const d=$('#bpm');if(!d)return;paint();let y=null,acc=0;
  d.onpointerdown=e=>{y=e.clientY;acc=0;d.setPointerCapture(e.pointerId)};d.onpointerup=d.onpointercancel=()=>y=null;
  d.onpointermove=e=>{if(y===null)return;acc+=e.clientY-y;y=e.clientY;while(Math.abs(acc)>30){const s=Math.sign(acc);change((invert?s:-s)*step);acc-=s*30}};
  d.onkeydown=e=>{const s={ArrowUp:1,ArrowDown:-1}[e.key];if(s){e.preventDefault();change(s*step)}};
 }
 function settings(){
  const num=`<div class="num"><span>BPM Per Swipe Step: ${step}</span><button data-step="-1" aria-label="Less">−</button><button data-step="1" aria-label="More">+</button></div>`;
- const own=['',
+ const own=[`<label>User Name<input id="name" value="${esc(user)}"></label>`,
  `<label class="num"><span>${invert?'Swipe Down = Faster':'Swipe Down = Slower'}</span><input type="checkbox" role="switch" id="inv" ${invert?'checked':''}></label>${num}`,
- demo('A4 (Hz): 440','t'),'<p>Recordings are stored inside the app’s documents folder.</p>',demo('Text Size: 16','t'),demo('Tempo: 90','t')+' '+demo('Loop Playback','t')][tab];
+ demo('A4 (Hz): 440','t'),'<p>Recordings are stored inside the app’s documents folder.</p>',demo('Text Size: 16','t'),demo('Loop Playback','t')][tab];
  const link=(t,u)=>`<a class="b" href="${u}" target="_blank" rel="noopener">${t}</a><br>`,repo='https://github.com/Daniel-Pow/BrimKit';
- dlg.innerHTML=`<h2>${tabs[tab][0]} Settings</h2>${own}<hr><p>BrimKit 2.0.0<br>All-In-One Music Practice App<br>Copyright © 2026 Daniel-Pow<br>License: AGPL-3.0-or-later<br>Provided without any warranty.</p>${link('BrimKit Source Code','https://github.com/Daniel-Pow/BrimKit')+link('View License','https://www.gnu.org/licenses/agpl-3.0.html')+link('Third-Party Sources','https://github.com/Daniel-Pow/BrimKit/blob/main/THIRD_PARTY_NOTICES.md')+link('Third-Party Licenses','https://github.com/Daniel-Pow/BrimKit/blob/main/THIRD_PARTY_NOTICES.md')}<div class="row end"><button data-close>Done</button></div>`;
+ dlg.innerHTML=`<h2>${tabs[tab][0]} Settings</h2>${own}<hr>${[[0,'Practice Tracker'],[3,'Recordings & Playlists'],[5,'Score']].filter(([k])=>k===tab).map(([,n])=>demo('Export '+n,'')).join('')+demo('Export Everything','')+demo('Import Backup','')}<hr><p>BrimKit 2.0.0<br>All-In-One Music Practice App<br>Copyright © 2026 Daniel-Pow<br>License: AGPL-3.0-or-later<br>Provided without any warranty.</p>${link('Source Code','https://github.com/Daniel-Pow/BrimKit')+link('View License','https://www.gnu.org/licenses/agpl-3.0.html')+link('Third-Party Sources','https://github.com/Daniel-Pow/BrimKit/blob/main/THIRD_PARTY_NOTICES.md')+link('Third-Party Licenses','https://github.com/Daniel-Pow/BrimKit/blob/main/THIRD_PARTY_NOTICES.md')}<div class="row end"><button data-close>Done</button></div>`;
  if(!dlg.open)dlg.showModal();
 }
-dlg.oninput=e=>{if(e.target.id==='inv'){put('invert',invert=e.target.checked);settings()}};
+dlg.oninput=e=>{if(e.target.id==='name')put('name',user=e.target.value);if(e.target.id==='inv'){put('invert',invert=e.target.checked);settings()}};
 dlg.onclose=render;
-main.onchange=e=>{const id=e.target.dataset.on;if(id!==undefined){const t=tracks.find(t=>t.id==id);t.on=e.target.checked;if(running)t.next=ac.currentTime+.05}};
+main.oninput=e=>{const {id,value}=e.target;if(id==='bs')change(value-cur().bpm);if(id==='vol'){cur().vol=+value;save()}};
+main.onchange=e=>{const el=e.target,v=+el.value,t=cur();
+ if(el.dataset.on!==undefined){const x=tracks.find(x=>x.id==el.dataset.on);x.on=el.checked;restart(x)}
+ else if(el.id==='beats'){t.beats=Array.from({length:v},(_,i)=>i?1:2);restart(t)}
+ else if(el.id==='sub'){t.sub=v;restart(t)}
+ else if(el.id==='sound')t.sound=v;
+ else if(el.id==='bars')put('bars',bars=v);
+ else if(el.id==='inc')put('inc',inc=v);
+ else return;
+ save();render()};
 document.addEventListener('click',e=>{
  const el=e.target.closest('button,[data-demo]');if(!el)return;const d=el.dataset;
  if('demo'in d)$('#demo').showModal();
@@ -109,9 +138,11 @@ document.addEventListener('click',e=>{
   else if(d.min)mins=Math.min(180,Math.max(1,mins+ +d.min));
   else if(el.id==='count'){if(end)end=0;else{audio();end=Date.now()+mins*60000}}
   else if(el.id==='play')toggle();
-  else if(el.id==='add'){const id=Math.max(...tracks.map(t=>t.id))+1;tracks.push({id,bpm:cur().bpm,on:true,next:running?ac.currentTime+.05:0});sel=id}
+  else if(el.id==='tap'){tap();return}
+  else if(el.id==='add'){const t=fix(cur(),Math.max(...tracks.map(t=>t.id))+1);tracks.push(t);sel=t.id;restart(t);save()}
+  else if(el.id==='rm'){tracks=tracks.filter(t=>t.id!==sel);sel=tracks[0].id;save()}
   else if(d.sel)sel=+d.sel;
-  else if(d.rm){tracks=tracks.filter(t=>t.id!=d.rm);if(!cur())sel=tracks[0].id}
+  else if(d.beat){const b=cur().beats;b[d.beat]=(b[d.beat]+1)%3;save()}
   else return;
   render();
  }
